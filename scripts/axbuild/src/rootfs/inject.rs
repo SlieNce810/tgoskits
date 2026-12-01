@@ -550,7 +550,7 @@ fn relativize_absolute_symlinks(root: &Path) -> anyhow::Result<()> {
             let relative = relative_symlink_target(link_dir, &in_root);
             fs::remove_file(&path)
                 .with_context(|| format!("failed to replace symlink {}", path.display()))?;
-            std::os::unix::fs::symlink(&relative, &path).with_context(|| {
+            create_symlink(&relative, &path).with_context(|| {
                 format!(
                     "failed to relink {} -> {}",
                     path.display(),
@@ -560,6 +560,16 @@ fn relativize_absolute_symlinks(root: &Path) -> anyhow::Result<()> {
         }
     }
     Ok(())
+}
+
+#[cfg(unix)]
+fn create_symlink(target: &Path, link: &Path) -> io::Result<()> {
+    std::os::unix::fs::symlink(target, link)
+}
+
+#[cfg(windows)]
+fn create_symlink(target: &Path, link: &Path) -> io::Result<()> {
+    std::os::windows::fs::symlink_file(target, link)
 }
 
 /// Computes a path to `to` relative to `from_dir`; both are absolute host paths

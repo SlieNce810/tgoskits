@@ -21,6 +21,7 @@ pub(crate) const AXTEST_COVERAGE_RUSTFLAGS: &[&str] = &[
 
 const COVERAGE_FEATURE: &str = "axtest/coverage";
 const STARRY_COVERAGE_FEATURE: &str = "axtest-coverage";
+#[cfg(unix)]
 const MARKER_PREFIX: &str = "AXTEST_COVERAGE status=ready";
 const COVERAGE_ERROR_REGEX: &str = r"(?m)^AXTEST_COVERAGE status=error\b";
 pub(crate) const COVERAGE_DONE_MARKER: &str = "AXTEST_COVERAGE_DONE";

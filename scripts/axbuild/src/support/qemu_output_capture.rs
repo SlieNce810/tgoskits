@@ -235,9 +235,11 @@ mod platform {
             }
             return Err(io::Error::last_os_error());
         }
+        let read_handle_raw = read_handle as usize;
+        let orig_stdout_raw = orig_stdout as usize;
         let reader = std::thread::spawn(move || {
-            let mut pipe = unsafe { File::from_raw_handle(read_handle as _) };
-            let mut terminal = unsafe { File::from_raw_handle(orig_stdout as _) };
+            let mut pipe = unsafe { File::from_raw_handle(read_handle_raw as _) };
+            let mut terminal = unsafe { File::from_raw_handle(orig_stdout_raw as _) };
             let mut buffer = [0u8; 8192];
             loop {
                 match pipe.read(&mut buffer) {

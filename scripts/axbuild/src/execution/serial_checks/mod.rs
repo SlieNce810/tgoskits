@@ -551,7 +551,4 @@ impl SerialChecks {
     pub(crate) fn run_until(&mut self, _: &[ShellCheckStep], _: std::time::Instant) -> Result<()> {
         anyhow::bail!("bounded serial checks require a Unix serial socket")
     }
-    pub(crate) fn run(&mut self, _: &[ShellCheckStep], _: Duration) -> Result<()> {
-        anyhow::bail!("mixed serial/HTTP checks require a Unix serial socket")
-    }
 }

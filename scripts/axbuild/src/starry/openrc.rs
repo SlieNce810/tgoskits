@@ -1,6 +1,6 @@
 //! Prepare the default Alpine boot environment before QEMU starts.
 
-use std::{collections::BTreeMap, fs, path::Path};
+use std::{collections::BTreeMap, fs, io, path::Path};
 
 use anyhow::{Context, ensure};
 use sha2::{Digest, Sha256};
@@ -86,7 +86,7 @@ fn prepare_overlay(workspace: &Path, image: &Path) -> anyhow::Result<Option<temp
         if link.symlink_metadata().is_ok() {
             fs::remove_file(&link)?;
         }
-        std::os::unix::fs::symlink("/bin/busybox", link)?;
+        create_symlink(Path::new("/bin/busybox"), &link)?;
     }
     fs::write(overlay.join("etc/starry-openrc-packages"), installed)?;
     fs::write(overlay.join(MARKER.trim_start_matches('/')), version)?;
@@ -145,10 +145,20 @@ fn copy_entry(source: &Path, target: &Path, relative: &Path) -> anyhow::Result<(
             fs::remove_file(&dst)?;
         }
         if metadata.is_symlink() {
-            std::os::unix::fs::symlink(fs::read_link(&src)?, &dst)?;
+            create_symlink(&fs::read_link(&src)?, &dst)?;
         } else {
             fs::copy(&src, &dst)?;
         }
     }
     Ok(())
+}
+
+#[cfg(unix)]
+fn create_symlink(target: &Path, link: &Path) -> io::Result<()> {
+    std::os::unix::fs::symlink(target, link)
+}
+
+#[cfg(windows)]
+fn create_symlink(target: &Path, link: &Path) -> io::Result<()> {
+    std::os::windows::fs::symlink_file(target, link)
 }
