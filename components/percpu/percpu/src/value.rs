@@ -172,6 +172,7 @@ mod primitive {
         sync::atomic::{AtomicBool, AtomicU8, AtomicU16, AtomicU32, AtomicUsize, Ordering},
     };
 
+    #[cfg(target_has_atomic = "64")]
     use kernutil::atomic::AtomicU64;
 
     pub trait Sealed: Copy {
@@ -199,6 +200,7 @@ mod primitive {
     impl_atomic_primitive!(u8, AtomicU8);
     impl_atomic_primitive!(u16, AtomicU16);
     impl_atomic_primitive!(u32, AtomicU32);
+    #[cfg(target_has_atomic = "64")]
     impl_atomic_primitive!(u64, AtomicU64);
     impl_atomic_primitive!(usize, AtomicUsize);
 }

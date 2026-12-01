@@ -36,6 +36,22 @@ pub use self::{
 pub mod __priv {
     pub use kernutil::atomic::AtomicU64;
 
+    #[cfg(target_has_atomic = "64")]
+    pub type PerCpuU64Storage = AtomicU64;
+
+    #[cfg(not(target_has_atomic = "64"))]
+    pub type PerCpuU64Storage = u64;
+
+    #[cfg(target_has_atomic = "64")]
+    pub const fn per_cpu_u64_initial(value: u64) -> PerCpuU64Storage {
+        AtomicU64::new(value)
+    }
+
+    #[cfg(not(target_has_atomic = "64"))]
+    pub const fn per_cpu_u64_initial(value: u64) -> PerCpuU64Storage {
+        value
+    }
+
     pub use crate::{
         descriptor::{PerCpuInitDescriptor, PerCpuInitRegistration},
         value::{PerCpuObjectSymbol, PerCpuPrimitiveSymbol, PerCpuSymbol},
