@@ -680,6 +680,14 @@ pub(crate) fn into_base_cargo_config(
         "AX_SCHEDULER_TICK_MS".into(),
         runtime.scheduler_tick_ms.to_string(),
     );
+    env.insert(
+        "AX_THREAD_CAPACITY".into(),
+        runtime.thread_capacity.to_string(),
+    );
+    env.insert(
+        "AX_KERNEL_THREAD_STACK_SIZE".into(),
+        runtime.kernel_thread_stack_size.to_string(),
+    );
     Cargo {
         env,
         target,

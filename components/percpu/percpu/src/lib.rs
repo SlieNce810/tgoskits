@@ -34,6 +34,8 @@ pub use self::{
 
 #[doc(hidden)]
 pub mod __priv {
+    pub use kernutil::atomic::AtomicU64;
+
     pub use crate::{
         descriptor::{PerCpuInitDescriptor, PerCpuInitRegistration},
         value::{PerCpuObjectSymbol, PerCpuPrimitiveSymbol, PerCpuSymbol},

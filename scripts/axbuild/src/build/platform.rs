@@ -99,6 +99,7 @@ pub(super) fn is_known_axstd_feature(feature: &str) -> bool {
             | "ext-ld"
             | "wake-ipi"
             | "std-compat"
+            | "freestanding"
     )
 }
 

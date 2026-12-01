@@ -3,6 +3,9 @@
 use alloc::{collections::VecDeque, sync::Arc};
 use core::sync::atomic::{AtomicBool, Ordering};
 
+#[cfg(feature = "fault-injection")]
+use kernutil::atomic::AtomicU64;
+
 use super::RawSpinLock;
 use crate::{
     runtime::task_runtime,
@@ -226,7 +229,7 @@ impl Semaphore {
 }
 
 #[cfg(feature = "fault-injection")]
-static FAIL_NEXT_TIMER: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+static FAIL_NEXT_TIMER: AtomicU64 = AtomicU64::new(0);
 
 #[cfg(feature = "fault-injection")]
 /// Injects the next semaphore timer-registration failure for a real-runtime test.

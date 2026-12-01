@@ -21,6 +21,8 @@ pub const DEFAULT_DEADLINE_CAP_PERCENT: u8 = 95;
 /// nodes in `task_struct`, scheduler hot paths therefore never discover a
 /// capacity failure after a thread has been published.
 pub const DEFAULT_THREAD_CAPACITY: usize = 4096;
+/// Default usable stack size for runtime-owned kernel service threads.
+pub const DEFAULT_KERNEL_THREAD_STACK_SIZE: usize = crate::thread::DEFAULT_KERNEL_THREAD_STACK_SIZE;
 /// Default bounded work budget for scheduler inboxes and timers.
 pub const DEFAULT_BATCH_LIMIT: usize = 64;
 /// Maximum PI owner-chain depth walked in one non-preemptible transaction.
@@ -43,6 +45,7 @@ pub struct TaskSystemConfig {
     rt_runtime_ns: u64,
     deadline_cap_percent: u8,
     thread_capacity: usize,
+    kernel_thread_stack_size: usize,
     batch_limit: usize,
     pi_chain_limit: usize,
 }
@@ -60,6 +63,7 @@ impl TaskSystemConfig {
             rt_runtime_ns: DEFAULT_RT_RUNTIME_NS,
             deadline_cap_percent: DEFAULT_DEADLINE_CAP_PERCENT,
             thread_capacity: DEFAULT_THREAD_CAPACITY,
+            kernel_thread_stack_size: DEFAULT_KERNEL_THREAD_STACK_SIZE,
             batch_limit: DEFAULT_BATCH_LIMIT,
             pi_chain_limit: DEFAULT_PI_CHAIN_LIMIT,
         }
@@ -145,6 +149,17 @@ impl TaskSystemConfig {
         self
     }
 
+    /// Returns the usable stack size for runtime-owned kernel service threads.
+    pub const fn kernel_thread_stack_size(self) -> usize {
+        self.kernel_thread_stack_size
+    }
+
+    /// Overrides the usable stack size for runtime-owned kernel service threads.
+    pub const fn with_kernel_thread_stack_size(mut self, size: usize) -> Self {
+        self.kernel_thread_stack_size = size;
+        self
+    }
+
     /// Overrides the bounded scheduler work batch.
     pub const fn with_batch_limit(mut self, limit: usize) -> Self {
         self.batch_limit = limit;
@@ -167,4 +182,18 @@ const fn linux_logarithmic_cpu_factor(cpu_count: usize) -> u64 {
         cpu_count
     };
     1 + capped.ilog2() as u64
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn capacity_and_service_stack_are_explicitly_configurable() {
+        let config = TaskSystemConfig::new(1)
+            .with_thread_capacity(32)
+            .with_kernel_thread_stack_size(4096);
+        assert_eq!(config.thread_capacity(), 32);
+        assert_eq!(config.kernel_thread_stack_size(), 4096);
+    }
 }

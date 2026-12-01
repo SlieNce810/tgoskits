@@ -148,6 +148,8 @@ fn build_info_source_from(
     let scheduler_tick_interval_nanos = config
         .scheduler_tick_interval_nanos()
         .map_err(|error| Error::new(ErrorKind::InvalidInput, error))?;
+    let thread_capacity = config.thread_capacity;
+    let kernel_thread_stack_size = config.kernel_thread_stack_size;
 
     Ok(quote! {
         pub const ARCH: &str = #arch;
@@ -159,6 +161,8 @@ fn build_info_source_from(
 
         pub const TASK_STACK_SIZE: usize = #task_stack_size;
         pub const SCHEDULER_TICK_INTERVAL_NANOS: u64 = #scheduler_tick_interval_nanos;
+        pub const THREAD_CAPACITY: usize = #thread_capacity;
+        pub const KERNEL_THREAD_STACK_SIZE: usize = #kernel_thread_stack_size;
     }
     .to_string())
 }

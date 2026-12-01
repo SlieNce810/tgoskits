@@ -2,9 +2,11 @@
 
 use alloc::{collections::VecDeque, sync::Arc};
 use core::{
-    sync::atomic::{AtomicU64, AtomicUsize, Ordering, fence},
+    sync::atomic::{AtomicUsize, Ordering, fence},
     time::Duration,
 };
+
+use kernutil::atomic::AtomicU64;
 
 use crate::{
     runtime::{

@@ -31,6 +31,12 @@ pub struct RuntimeOptions {
     /// Scheduler tick interval in milliseconds.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub scheduler_tick_ms: Option<u64>,
+    /// Maximum number of scheduler threads retained by each CPU.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub thread_capacity: Option<usize>,
+    /// Usable stack size in bytes for runtime-owned kernel service threads.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kernel_thread_stack_size: Option<usize>,
 }
 
 /// Logging threshold selected by the final configuration.
@@ -104,6 +110,10 @@ impl CommonConfig {
                 "AX_LOG" => Some("use log instead of env.AX_LOG"),
                 "AX_TASK_STACK_SIZE" => Some("use runtime.task_stack_size instead"),
                 "AX_SCHEDULER_TICK_MS" => Some("use runtime.scheduler_tick_ms instead"),
+                "AX_THREAD_CAPACITY" => Some("use runtime.thread_capacity instead"),
+                "AX_KERNEL_THREAD_STACK_SIZE" => {
+                    Some("use runtime.kernel_thread_stack_size instead")
+                }
                 _ => None,
             };
             if let Some(expected) = replacement {

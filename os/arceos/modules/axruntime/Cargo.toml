@@ -95,6 +95,7 @@ axbacktrace = {workspace = true}
 axpoll.workspace = true
 axpoll-set.workspace = true
 axklib.workspace = true
+kernutil.workspace = true
 axpanic = {workspace = true}
 cfg-if = {workspace = true}
 chrono = {version = "0.4", default-features = false}

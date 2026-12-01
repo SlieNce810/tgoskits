@@ -8,6 +8,10 @@ pub const DEFAULT_CPU_CAPACITY: usize = 16;
 pub const DEFAULT_TASK_STACK_SIZE: usize = 0x40000;
 /// Default scheduler tick interval in milliseconds.
 pub const DEFAULT_SCHEDULER_TICK_MS: u64 = 10;
+/// Default maximum number of scheduler threads.
+pub const DEFAULT_THREAD_CAPACITY: usize = 4096;
+/// Default usable stack size for runtime-owned kernel service threads.
+pub const DEFAULT_KERNEL_THREAD_STACK_SIZE: usize = DEFAULT_TASK_STACK_SIZE;
 
 const NANOS_PER_MILLISECOND: u64 = 1_000_000;
 const PAGE_SIZE: usize = 4096;
@@ -18,6 +22,8 @@ pub struct RuntimeEnv {
     pub smp: Option<String>,
     pub task_stack_size: Option<String>,
     pub scheduler_tick_ms: Option<String>,
+    pub thread_capacity: Option<String>,
+    pub kernel_thread_stack_size: Option<String>,
 }
 
 /// Effective runtime values returned by [`resolve_runtime`].
@@ -29,6 +35,8 @@ pub struct RuntimeValues {
     pub cpu_capacity: usize,
     pub task_stack_size: usize,
     pub scheduler_tick_ms: u64,
+    pub thread_capacity: usize,
+    pub kernel_thread_stack_size: usize,
 }
 
 impl RuntimeEnv {
@@ -41,6 +49,8 @@ impl RuntimeEnv {
             smp: capture("SMP")?,
             task_stack_size: capture("AX_TASK_STACK_SIZE")?,
             scheduler_tick_ms: capture("AX_SCHEDULER_TICK_MS")?,
+            thread_capacity: capture("AX_THREAD_CAPACITY")?,
+            kernel_thread_stack_size: capture("AX_KERNEL_THREAD_STACK_SIZE")?,
         })
     }
 }
@@ -85,7 +95,7 @@ pub fn resolve_runtime(
         "AX_TASK_STACK_SIZE",
         parse_usize,
     )?;
-    validate_stack(task_stack_size)?;
+    validate_stack("runtime.task_stack_size", task_stack_size)?;
     let scheduler_tick_ms = choose(
         options.scheduler_tick_ms,
         env.scheduler_tick_ms.as_deref(),
@@ -94,16 +104,46 @@ pub fn resolve_runtime(
         parse_u64,
     )?;
     checked_tick_interval_nanos(scheduler_tick_ms)?;
+    let thread_capacity = choose(
+        options.thread_capacity,
+        env.thread_capacity.as_deref(),
+        DEFAULT_THREAD_CAPACITY,
+        "AX_THREAD_CAPACITY",
+        parse_usize,
+    )?;
+    if thread_capacity == 0 || thread_capacity > u32::MAX as usize {
+        return Err(ConfigError::invalid(
+            "runtime.thread_capacity",
+            thread_capacity,
+            "a nonzero capacity representable by the scheduler",
+        ));
+    }
+    let kernel_thread_stack_size = choose(
+        options.kernel_thread_stack_size,
+        env.kernel_thread_stack_size.as_deref(),
+        DEFAULT_KERNEL_THREAD_STACK_SIZE,
+        "AX_KERNEL_THREAD_STACK_SIZE",
+        parse_usize,
+    )?;
+    validate_stack("runtime.kernel_thread_stack_size", kernel_thread_stack_size)?;
     Ok(RuntimeValues {
         cpu_capacity,
         task_stack_size,
         scheduler_tick_ms,
+        thread_capacity,
+        kernel_thread_stack_size,
     })
 }
 
 /// Resolve runtime inputs for a Cargo build script and declare their invalidation.
 pub fn load_build_env() -> Result<RuntimeValues, ConfigError> {
-    for key in ["SMP", "AX_TASK_STACK_SIZE", "AX_SCHEDULER_TICK_MS"] {
+    for key in [
+        "SMP",
+        "AX_TASK_STACK_SIZE",
+        "AX_SCHEDULER_TICK_MS",
+        "AX_THREAD_CAPACITY",
+        "AX_KERNEL_THREAD_STACK_SIZE",
+    ] {
         println!("cargo:rerun-if-env-changed={key}");
     }
     resolve_runtime(None, RuntimeOptions::default(), &RuntimeEnv::capture()?)
@@ -168,10 +208,10 @@ fn checked_tick_interval_nanos(milliseconds: u64) -> Result<u64, ConfigError> {
         })
 }
 
-fn validate_stack(size: usize) -> Result<(), ConfigError> {
+fn validate_stack(field: &'static str, size: usize) -> Result<(), ConfigError> {
     let invalid = || {
         ConfigError::invalid(
-            "runtime.task_stack_size",
+            field,
             size,
             "a nonzero 16-byte-aligned size with a representable rounded allocation and \
              guard-page sum",
@@ -183,7 +223,7 @@ fn validate_stack(size: usize) -> Result<(), ConfigError> {
     let rounded = size.checked_add(PAGE_SIZE - 1).ok_or_else(invalid)? & !(PAGE_SIZE - 1);
     rounded.checked_add(PAGE_SIZE).ok_or_else(invalid)?;
     Layout::from_size_align(rounded, PAGE_SIZE).map_err(|source| ConfigError::StackLayout {
-        field: "runtime.task_stack_size",
+        field,
         value: size,
         source,
     })?;

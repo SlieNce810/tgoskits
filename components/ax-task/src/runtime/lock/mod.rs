@@ -5,6 +5,12 @@ mod irq_ticket;
 mod preempt;
 mod raw;
 
+#[cfg(any(
+    target_arch = "x86_64",
+    target_arch = "loongarch64",
+    target_arch = "aarch64",
+    target_arch = "riscv64"
+))]
 use core::sync::atomic::Ordering;
 #[cfg(any(target_arch = "x86_64", target_arch = "loongarch64"))]
 use core::sync::atomic::compiler_fence;

@@ -2,6 +2,8 @@
 
 use core::sync::atomic::fence;
 
+use kernutil::atomic::AtomicU64;
+
 use super::*;
 
 impl ThreadCore {

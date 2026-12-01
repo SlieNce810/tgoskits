@@ -46,6 +46,8 @@ CUSTOM = "literal ${value}"
         assert_eq!(cargo.env["SMP"], "3");
         assert_eq!(cargo.env["AX_TASK_STACK_SIZE"], "327680");
         assert_eq!(cargo.env["AX_SCHEDULER_TICK_MS"], "5");
+        assert_eq!(cargo.env["AX_THREAD_CAPACITY"], "4096");
+        assert_eq!(cargo.env["AX_KERNEL_THREAD_STACK_SIZE"], "262144");
         assert_eq!(cargo.env["AX_LOG"], "info");
     }
     for invalid in [
@@ -82,6 +84,8 @@ CUSTOM = "literal ${value}"
         "AX_LOG",
         "AX_TASK_STACK_SIZE",
         "AX_SCHEDULER_TICK_MS",
+        "AX_THREAD_CAPACITY",
+        "AX_KERNEL_THREAD_STACK_SIZE",
     ] {
         let input = format!("target = 'x86_64-unknown-none'\n[env]\n{key} = '4'");
         let arceos: ArceosConfig =
@@ -148,6 +152,7 @@ fn independent_cargo_environments_keep_runtime_fallback_local() {
         smp: Some("4".into()),
         task_stack_size: Some("0x60000".into()),
         scheduler_tick_ms: Some("7".into()),
+        ..Default::default()
     };
     let first_runtime =
         resolve_runtime(first.common.max_cpu_num, first.common.runtime, &env).unwrap();

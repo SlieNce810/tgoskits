@@ -293,6 +293,11 @@ impl Drop for UnpublishedThreadGuard<'_> {
 }
 
 impl TaskSystem {
+    /// Returns the configured usable stack size for runtime service threads.
+    pub(crate) const fn kernel_thread_stack_size(&self) -> usize {
+        self.config.kernel_thread_stack_size()
+    }
+
     /// Creates an empty scheduler instance for a fixed topology.
     ///
     /// # Errors
@@ -375,6 +380,8 @@ fn validate_config(config: TaskSystemConfig) -> Result<(), TaskError> {
         || config.balance_interval_ns() == 0
         || config.thread_capacity() == 0
         || config.thread_capacity() > u32::MAX as usize
+        || config.kernel_thread_stack_size() == 0
+        || !config.kernel_thread_stack_size().is_multiple_of(16)
         || config.batch_limit() == 0
         || config.batch_limit() > crate::runtime::config::DEFAULT_BATCH_LIMIT
         || config.pi_chain_limit() == 0

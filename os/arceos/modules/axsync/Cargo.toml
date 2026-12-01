@@ -15,4 +15,5 @@ default = []
 
 [dependencies]
 ax-crate-interface.workspace = true
+kernutil.workspace = true
 lock_api = { workspace = true, optional = true }

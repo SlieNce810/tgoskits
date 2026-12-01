@@ -1,3 +1,5 @@
+use kernutil::atomic::AtomicU64;
+
 use super::*;
 
 #[test]

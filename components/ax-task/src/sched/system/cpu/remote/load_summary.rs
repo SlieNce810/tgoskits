@@ -1,3 +1,5 @@
+use kernutil::atomic::AtomicU64;
+
 use super::*;
 
 const INCOMING_MIGRATION_OVERFLOW_INVARIANT: u32 = 0x4d49_474f;

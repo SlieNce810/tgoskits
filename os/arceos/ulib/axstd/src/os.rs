@@ -36,6 +36,9 @@ pub mod arceos {
     pub use ax_runtime::{diagnostics, irq, task, thread};
 }
 
+/// Real-time scheduling policy operations and explicit FreeRTOS mappings.
+pub mod rtos;
+
 #[cfg(feature = "std-compat")]
 pub mod libc_compat;
 
