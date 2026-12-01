@@ -369,6 +369,23 @@ impl TaskSystem {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn small_thread_capacity_is_reserved_across_registry_state() {
+        let config = TaskSystemConfig::new(1).with_thread_capacity(32);
+        let system = TaskSystem::new(config).expect("small scheduler must initialize");
+        let state = system.state.lock();
+
+        assert_eq!(state.slots.capacity(), 32);
+        assert_eq!(state.free_slots.capacity(), 32);
+        assert_eq!(state.pending_address_space_reclaims.capacity(), 32);
+        assert_eq!(state.exited_work.capacity(), 32);
+    }
+}
+
 fn validate_config(config: TaskSystemConfig) -> Result<(), TaskError> {
     if config.cpu_count() == 0 || config.cpu_count() > u32::MAX as usize {
         return Err(TaskError::InvalidCpuCount(config.cpu_count()));
