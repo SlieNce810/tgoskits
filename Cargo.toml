@@ -87,6 +87,7 @@ members = [
     "drivers/serial/*",
     "drivers/soc/rockchip/*",
     "drivers/soc/cv181x-clock",
+    "drivers/soc/esp32p4",
     "drivers/audio/intel-hda",
     "drivers/audio/sg200x-audio",
     "drivers/audio/virtio-snd",
@@ -272,6 +273,7 @@ rockchip-npu = { version = "0.7", path = "drivers/npu/rockchip-npu" }
 rockchip-rga = { version = "0.3", path = "drivers/gpu/rockchip-rga" }
 rockchip-jpeg = { version = "0.2", path = "drivers/vpu/rockchip-jpeg" }
 cv181x-clock = { version = "0.1", path = "drivers/soc/cv181x-clock" }
+esp32p4-peripherals = { version = "0.1", path = "drivers/soc/esp32p4" }
 sg200x-pwm = { version = "0.1", path = "drivers/pwm/sg200x-pwm" }
 rockchip-pwm = { version = "0.2", path = "drivers/pwm/rockchip-pwm" }
 k230-kpu = { version = "0.1", path = "drivers/npu/k230-kpu" }

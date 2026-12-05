@@ -47,6 +47,7 @@ pmu = ["ax-cpu/pmu"]
 default = ["dyn-backend", "dtb"]
 ipi = []
 dyn-backend = ["dep:axplat-dyn"]
+esp-idf = ["dyn-backend", "axplat-dyn?/esp-idf"]
 dtb = ["dep:fdt-parser"]
 axplat-riscv32-qemu-virt = ["dep:axplat-riscv32-qemu-virt"]
 

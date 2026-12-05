@@ -1640,6 +1640,7 @@ dependencies = [
  "axklib",
  "cpu-local",
  "heapless",
+ "kernutil",
  "log",
  "rdrive",
  "someboot",
@@ -3513,6 +3514,14 @@ checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "esp32p4-peripherals"
+version = "0.1.0"
+dependencies = [
+ "mmio-api",
+ "riscv",
 ]
 
 [[package]]
@@ -8065,12 +8074,14 @@ dependencies = [
  "aarch64-cpu 11.2.0",
  "anyhow",
  "arm-gic-driver",
+ "ax-config",
  "ax-cpu",
  "ax-lazyinit",
  "ax-percpu",
  "ax-riscv-plic",
  "ax-sync",
  "cpu-local",
+ "esp32p4-peripherals",
  "irq-framework",
  "kernutil",
  "log",
@@ -8085,6 +8096,7 @@ dependencies = [
  "sbi-rt",
  "someboot",
  "somehal-macros",
+ "spin",
  "thiserror 2.0.21",
  "tock-registers 0.10.1",
  "x86-apic-driver",

@@ -1,0 +1,53 @@
+#![no_std]
+
+//! ESP32-P4 HP-core peripherals for machine-mode boot under an ESP-IDF loader.
+
+use mmio_api::MmioRaw;
+
+#[cfg(target_arch = "riscv32")]
+pub mod clic;
+pub mod console;
+#[cfg(any(target_arch = "riscv32", test))]
+mod counter;
+pub mod regs;
+#[cfg(target_arch = "riscv32")]
+pub mod timer;
+pub mod wdt;
+
+/// Access to ESP32-P4 peripheral windows supplied by the kernel or bootloader.
+pub struct Peripherals {
+    registers: fn(usize, usize) -> MmioRaw,
+}
+
+impl Peripherals {
+    /// Binds the peripheral driver to a platform's MMIO address space.
+    ///
+    /// # Safety
+    /// For every requested window the provider must return the aligned, live
+    /// ESP32-P4 device mapping for that physical address and size. The boot
+    /// owner must serialize configuration with other users of the same hardware.
+    pub const unsafe fn new(registers: fn(usize, usize) -> MmioRaw) -> Self {
+        Self { registers }
+    }
+
+    pub(crate) fn window(&self, base: usize, size: usize) -> MmioRaw {
+        (self.registers)(base, size)
+    }
+}
+
+/// Physical MMIO windows used by early ESP32-P4 HP-core drivers.
+pub const MMIO_RANGES: &[(usize, usize)] = &[
+    (regs::CLIC_BASE, regs::CLIC_SIZE),
+    (regs::TIMG0_BASE, regs::TIMG_SIZE),
+    (regs::TIMG1_BASE, regs::TIMG_SIZE),
+    (regs::UART0_BASE, regs::UART0_SIZE),
+    (regs::INTMTX_CORE0_BASE, regs::INTMTX_SIZE),
+    (regs::INTMTX_CORE1_BASE, regs::INTMTX_SIZE),
+    (regs::SYSTIMER_BASE, regs::SYSTIMER_SIZE),
+    (regs::HP_SYS_BASE, regs::HP_SYS_SIZE),
+    (regs::HP_SYS_CLKRST_BASE, regs::HP_SYS_CLKRST_SIZE),
+    (regs::LP_SYS_BASE, regs::LP_SYS_SIZE),
+    (regs::LP_CLKRST_BASE, regs::LP_CLKRST_SIZE),
+    (regs::PMU_BASE, regs::PMU_SIZE),
+    (regs::LP_WDT_BASE, regs::LP_WDT_SIZE),
+];
