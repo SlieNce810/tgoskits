@@ -19,7 +19,7 @@ use ax_std::os::{
         },
         modules::ax_hal::percpu::this_cpu_id,
         task::{
-            sched::{CpuSet, FairMode, Nice, RtPriority, SchedulePolicy},
+            sched::{CpuId, CpuSet, FairMode, Nice, RtPriority, SchedulePolicy},
             thread::{
                 ThreadId,
                 current::{current_thread_id, set_current_thread_affinity},
@@ -54,6 +54,12 @@ fn wait_until(mut condition: impl FnMut() -> bool, message: &'static str) {
         assert!(started.elapsed() < PROGRESS_TIMEOUT, "{message}");
         thread::yield_now();
     }
+}
+
+fn single_cpu(cpu_count: usize, cpu: usize) -> CpuSet {
+    let mut affinity = CpuSet::empty(cpu_count);
+    assert!(affinity.insert(CpuId::new(cpu as u32)));
+    affinity
 }
 
 fn wait_for_preemption(mut condition: impl FnMut() -> bool) -> bool {

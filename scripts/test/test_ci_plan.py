@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 
+import contextlib
 import importlib.util
+import io
 import itertools
 import json
 import os
@@ -20,6 +22,7 @@ sys.path.insert(0, str(MODULE_PATH.parent))
 
 from ci_impact import analyze_changed_paths
 from ci_suite import SUITE_ROOTS
+from check_ci_routing import mapping_block, named_step_block
 IMPACT_SPEC = importlib.util.spec_from_file_location(
     "ci_impact", MODULE_PATH.with_name("ci_impact.py")
 )
@@ -657,43 +660,95 @@ command = "cargo xtask clippy --all"
             all(row["group"] in {"Workspace", "AxVisor"} for row in main_test_rows(plan))
         )
 
-    def test_incremental_pr_uses_std_since_but_full_pr_does_not(self) -> None:
-        incremental = ci_plan.PlanContext(
-            repository="rcore-os/tgoskits",
-            repository_owner="rcore-os",
-            event_name="pull_request",
-            head_repository="rcore-os/tgoskits",
-            impact=ci_plan.CiImpact(
-                full=False,
-                reason="fixture",
-                changed_paths=("components/shared/src/lib.rs",),
-            ),
+    def test_change_verification_cli_shares_topic_scope_and_keeps_full_branches(self) -> None:
+        incremental = ci_plan.CiImpact(
+            full=False,
+            reason="fixture",
+            changed_paths=("components/shared/src/lib.rs",),
         )
-        full = ci_plan.PlanContext(
-            repository="rcore-os/tgoskits",
-            repository_owner="rcore-os",
-            event_name="pull_request",
-            head_repository="rcore-os/tgoskits",
-            impact=ci_plan.CiImpact.full_selection("fixture"),
+        whitelist = analyze_changed_paths(
+            ci_plan.WORKSPACE_ROOT, [Path("scripts/test/std_crates.csv")], {}
         )
+        self.assertTrue(whitelist.full)
 
-        incremental_rows = self.assert_unique_ids(
-            main_test_rows(ci_plan.build_main_plan(incremental))
-        )
-        full_rows = self.assert_unique_ids(
-            main_test_rows(ci_plan.build_main_plan(full))
-        )
+        reference = None
+        for event, git_ref, impact, uses_since in (
+            ("pull_request", "refs/pull/1/merge", incremental, True),
+            ("push", "refs/heads/topic", incremental, True),
+            ("push", "refs/heads/topic", whitelist, False),
+            ("push", "refs/heads/dev", incremental, False),
+            ("push", "refs/heads/main", incremental, False),
+            ("push", "refs/tags/v1", incremental, False),
+            ("push", "", incremental, False),
+            ("workflow_dispatch", "refs/heads/topic", incremental, False),
+        ):
+            with self.subTest(event=event, git_ref=git_ref, uses_since=uses_since):
+                with tempfile.TemporaryDirectory() as temporary:
+                    output = Path(temporary) / "outputs"
+                    argv = [
+                        "ci_plan.py", "--mode", "main",
+                        "--repository", "rcore-os/tgoskits",
+                        "--repository-owner", "rcore-os",
+                        "--head-repository", "rcore-os/tgoskits",
+                        "--event-name", event, "--base-ref", "dev",
+                        "--since-ref", "fixture-base", "--output-file", str(output),
+                    ]
+                    with (
+                        patch.dict(os.environ, {"GITHUB_REF": git_ref}),
+                        patch.object(sys, "argv", argv),
+                        patch.object(ci_plan, "analyze_pull_request", return_value=impact),
+                        contextlib.redirect_stdout(io.StringIO()),
+                        contextlib.redirect_stderr(io.StringIO()),
+                    ):
+                        self.assertEqual(ci_plan.main(), 0)
+                    plan = {
+                        name: json.loads(value)
+                        for name, value in (
+                            line.split("=", 1) for line in output.read_text().splitlines()
+                        )
+                    }
+                rows = self.assert_unique_ids(plan["workspace_matrix"]["include"])
+                self.assertEqual(
+                    "$SINCE_REF" in shlex.split(rows["test-with-std"]["command"], comments=True),
+                    uses_since,
+                )
+                selected = {(row["id"], row["command"]) for row in main_test_rows(plan)}
+                if event == "pull_request":
+                    reference = selected
+                elif event == "push" and git_ref == "refs/heads/topic" and not impact.full:
+                    self.assertEqual(selected, reference)
 
-        incremental_std = [
-            row for row in incremental_rows.values() if '--since "$SINCE_REF"' in row["command"]
-        ]
-        full_std = [
-            row
-            for row in full_rows.values()
-            if row["id"] == "test-with-std" and "--since" in row["command"]
-        ]
-        self.assertTrue(incremental_std)
-        self.assertFalse(full_std)
+    def test_workspace_checks_share_the_planner_checkout_depth_and_artifact(self) -> None:
+        workflow = (ci_plan.WORKSPACE_ROOT / ".github/workflows/ci.yml").read_text(
+            encoding="utf-8"
+        )
+        depth = re.search(
+            r"(?m)^  CI_INCREMENTAL_FETCH_DEPTH: '([1-9][0-9]*)'$",
+            mapping_block(workflow, "env", 0),
+        )
+        self.assertIsNotNone(depth)
+        checkout = named_step_block(mapping_block(workflow, "plan_ci", 2), "Checkout code")
+        self.assertIn("fetch-depth: ${{ env.CI_INCREMENTAL_FETCH_DEPTH }}", checkout)
+
+        with patch.dict(os.environ):
+            os.environ.pop("CI_INCREMENTAL_FETCH_DEPTH", None)
+            default = ci_plan.build_main_plan(self.upstream)
+            os.environ["CI_INCREMENTAL_FETCH_DEPTH"] = "37"
+            configured = ci_plan.build_main_plan(self.upstream)
+
+        for plan, expected_depth in ((default, depth[1]), (configured, "37")):
+            rows = self.assert_unique_ids(plan["workspace_matrix"]["include"])
+            producers = [
+                row["xtask_bin_artifact_name"]
+                for row in plan["static_matrix"]["include"]
+                if row["upload_xtask_bin_artifact"]
+            ]
+            for check_id in ("run-clippy", "test-with-std"):
+                row = rows[check_id]
+                with self.subTest(check=check_id, depth=expected_depth):
+                    self.assertEqual(row["fetch_depth"], expected_depth)
+                    self.assertTrue(row["download_xtask_bin_artifact"])
+                    self.assertEqual(producers, [row["xtask_bin_artifact_name"]])
 
     def test_app_only_impact_does_not_select_runtime_checks(self) -> None:
         context = ci_plan.PlanContext(

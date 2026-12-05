@@ -64,6 +64,7 @@ const SECCOMP_ALLOWED_FLAGS: u32 = SECCOMP_FILTER_FLAG_TSYNC
     | SECCOMP_FILTER_FLAG_TSYNC_ESRCH;
 const SECCOMP_RET_KILL_PROCESS: u32 = 0x8000_0000;
 const SECCOMP_RET_KILL_THREAD: u32 = 0x0000_0000;
+const SECCOMP_RET_TRAP: u32 = 0x0003_0000;
 const SECCOMP_RET_ERRNO: u32 = 0x0005_0000;
 const SECCOMP_RET_LOG: u32 = 0x7ffc_0000;
 const SECCOMP_RET_ALLOW: u32 = 0x7fff_0000;
@@ -992,9 +993,6 @@ pub fn sys_getrandom(
     len: usize,
     flags: u32,
 ) -> crate::StarryResult<isize> {
-    if len == 0 {
-        return Ok(0);
-    }
     let flags = GetRandomFlags::from_bits(flags).ok_or(StarryError::InvalidInput)?;
     if flags.contains(GetRandomFlags::INSECURE) && flags.contains(GetRandomFlags::RANDOM) {
         return Err(StarryError::InvalidInput);
@@ -1002,37 +1000,20 @@ pub fn sys_getrandom(
 
     debug!("sys_getrandom <= buf: {buf:p}, len: {len}, flags: {flags:?}");
 
-    let path = if flags.contains(GetRandomFlags::RANDOM) {
-        "/dev/random"
-    } else {
-        "/dev/urandom"
-    };
-
     // Linux `import_ubuf()` limits the iterator before feeding it to the
     // random source. Bound the request equivalently, and reject an address
     // range that wraps before touching the random device.
     let len = len.min(GETRANDOM_MAX_LEN);
     (buf as usize).checked_add(len).ok_or(Errno::EFAULT)?;
 
-    let f = ax_fs_ng::vfs::current_fs_context().lock().resolve(path)?;
-    let file = f.entry().as_file()?;
     let mut kbuf = [0u8; GETRANDOM_CHUNK_SIZE];
     let mut written = 0;
     while written < len {
         let chunk_len = (len - written).min(kbuf.len());
-        let read = file.read_at(&mut kbuf[..chunk_len], 0)?;
-        if read == 0 {
-            break;
-        }
+        crate::pseudofs::dev::fill_random_bytes(&mut kbuf[..chunk_len]);
         let dst = (buf as usize).checked_add(written).ok_or(Errno::EFAULT)? as *mut u8;
-        vm_write_slice(current, dst, &kbuf[..read])?;
-        written += read;
-        // Preserve a short device read as the syscall result. Retrying after
-        // having copied a partial result could turn Linux's partial success
-        // into a later EAGAIN for a nonblocking random source.
-        if read < chunk_len {
-            break;
-        }
+        vm_write_slice(current, dst, &kbuf[..chunk_len])?;
+        written += chunk_len;
     }
 
     Ok(written as _)
@@ -1089,6 +1070,7 @@ fn seccomp_action_available(
     match action {
         SECCOMP_RET_ALLOW
         | SECCOMP_RET_LOG
+        | SECCOMP_RET_TRAP
         | SECCOMP_RET_ERRNO
         | SECCOMP_RET_KILL_THREAD
         | SECCOMP_RET_KILL_PROCESS => Ok(0),

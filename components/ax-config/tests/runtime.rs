@@ -10,6 +10,7 @@ fn runtime_resolution_uses_only_each_winning_source() {
         smp: Some("0x_4".into()),
         task_stack_size: Some("0x_1_010".into()),
         scheduler_tick_ms: Some("2_0".into()),
+        nohz_full: Some("0,2-3".into()),
         ..Default::default()
     };
     let values = resolve_runtime(None, RuntimeOptions::default(), &env).unwrap();
@@ -18,22 +19,27 @@ fn runtime_resolution_uses_only_each_winning_source() {
     assert_eq!(values.thread_capacity, 4096);
     assert_eq!(values.kernel_thread_stack_size, 0x40000);
     assert_eq!(values.scheduler_tick_interval_nanos().unwrap(), 20_000_000);
+    assert_eq!(values.nohz_full.mask(), 0b1101);
 
     let malformed = RuntimeEnv {
         smp: Some("not-a-number".into()),
         task_stack_size: Some("not-a-number".into()),
         scheduler_tick_ms: Some("not-a-number".into()),
+        nohz_full: Some("3-1".into()),
         ..Default::default()
     };
     let typed = RuntimeOptions {
         task_stack_size: Some(16),
         scheduler_tick_ms: Some(3),
+        nohz_full: Some("1".parse().unwrap()),
         ..Default::default()
     };
     let values = resolve_runtime(Some(2), typed, &malformed).unwrap();
     assert_eq!(values.cpu_capacity, 2);
     assert_eq!(values.task_stack_size, 16);
     assert_eq!(values.scheduler_tick_interval_nanos().unwrap(), 3_000_000);
+    assert_eq!(values.nohz_full.mask(), 0b10);
+    assert!(resolve_runtime(Some(1), typed, &malformed).is_err());
     assert!(matches!(
         resolve_runtime(None, typed, &malformed),
         Err(ConfigError::Number { field: "SMP", .. })
@@ -192,6 +198,7 @@ fn common_validation_is_pure_and_rejects_reserved_environment_inputs() {
             "AX_KERNEL_THREAD_STACK_SIZE",
             "runtime.kernel_thread_stack_size",
         ),
+        ("AX_NOHZ_FULL", "runtime.nohz_full"),
     ] {
         common.env.insert(key.into(), "4".into());
         let error = common.validate().unwrap_err();
@@ -252,12 +259,14 @@ fn environment_capture_and_build_helper_obey_the_process_protocol() {
                     assert_eq!(actual.thread_capacity, 4096);
                     assert_eq!(actual.kernel_thread_stack_size, 0x40000);
                     assert_eq!(actual.scheduler_tick_interval_nanos().unwrap(), 7_000_000);
+                    assert_eq!(actual.nohz_full.mask(), 0b11);
                 } else {
                     assert_eq!(actual.cpu_capacity, 16);
                     assert_eq!(actual.task_stack_size, 0x40000);
                     assert_eq!(actual.thread_capacity, 4096);
                     assert_eq!(actual.kernel_thread_stack_size, 0x40000);
                     assert_eq!(actual.scheduler_tick_interval_nanos().unwrap(), 10_000_000);
+                    assert_eq!(actual.nohz_full.mask(), 0);
                 }
             }
             "invalid" => {
@@ -300,7 +309,8 @@ fn environment_capture_and_build_helper_obey_the_process_protocol() {
             command
                 .env("SMP", "3")
                 .env("AX_TASK_STACK_SIZE", "0x1010")
-                .env("AX_SCHEDULER_TICK_MS", "7");
+                .env("AX_SCHEDULER_TICK_MS", "7")
+                .env("AX_NOHZ_FULL", "0-1");
         } else if case == "invalid" {
             command
                 .env("SMP", "oops")
@@ -316,6 +326,7 @@ fn environment_capture_and_build_helper_obey_the_process_protocol() {
             "AX_SCHEDULER_TICK_MS",
             "AX_THREAD_CAPACITY",
             "AX_KERNEL_THREAD_STACK_SIZE",
+            "AX_NOHZ_FULL",
         ] {
             assert!(
                 stdout
@@ -347,9 +358,9 @@ fn child_command(case: &str) -> Command {
         .env_remove("SMP")
         .env_remove("AX_TASK_STACK_SIZE")
         .env_remove("AX_SCHEDULER_TICK_MS")
+        .env_remove("AX_NOHZ_FULL")
         .env_remove("AX_THREAD_CAPACITY")
         .env_remove("AX_KERNEL_THREAD_STACK_SIZE");
-
     command
 }
 

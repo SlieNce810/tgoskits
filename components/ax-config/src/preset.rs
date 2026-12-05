@@ -25,6 +25,7 @@ impl CommonDefaults {
             scheduler_tick_ms: None,
             thread_capacity: None,
             kernel_thread_stack_size: None,
+            nohz_full: None,
         },
     };
 }

@@ -17,7 +17,7 @@ use super::{
 use crate::{fs_core::FsContext, os::sync::Mutex, vfs_error_to_io_error};
 
 mod backend;
-pub use backend::FileBackend;
+pub use backend::{FileBackend, OpenedFileIo};
 
 /// Provides `std::fs::File`-like interface.
 pub struct File {
@@ -29,6 +29,17 @@ pub struct File {
 }
 
 impl File {
+    /// Binds an opened driver's I/O while retaining the inode used for lookup,
+    /// permission checks and file metadata.
+    pub fn bind_opened_io(mut self, io: Arc<dyn OpenedFileIo>) -> Self {
+        self.position = (!io.flags().contains(NodeFlags::STREAM)).then(|| Mutex::new(0));
+        self.inner = FileBackend::Opened {
+            location: self.location().clone(),
+            io,
+        };
+        self
+    }
+
     /// Creates a low-level file without registering inode write access.
     ///
     /// Use [`OpenOptions`] for ordinary opens. Anonymous pseudo files such as
@@ -82,7 +93,8 @@ impl File {
     /// Checks that the file has the required `flags` and returns the backend.
     pub fn access(&self, flags: FileFlags) -> VfsResult<&FileBackend> {
         if self.flags().contains(flags) && !self.is_path() {
-            if self.inner.location().is_readonly()
+            if !self.location().node_type().is_device()
+                && self.inner.location().is_readonly()
                 && flags.intersects(FileFlags::WRITE | FileFlags::APPEND)
             {
                 return Err(VfsError::ReadOnlyFilesystem);
@@ -209,7 +221,9 @@ impl File {
             .map_err(vfs_error_to_io_error)?;
         if let Some(pos) = self.position.as_ref() {
             let mut pos = pos.lock();
-            if let Ok(f) = self.access(FileFlags::APPEND) {
+            if !self.location().node_type().is_device()
+                && let Ok(f) = self.access(FileFlags::APPEND)
+            {
                 let (written, new_size) = f.append(src).map_err(vfs_error_to_io_error)?;
                 if written != 0 {
                     *pos = new_size;
@@ -279,23 +293,14 @@ impl Seek for &File {
 
 impl Pollable for File {
     fn poll(&self) -> IoEvents {
-        self.inner.location().poll()
+        IoEvents::IN | IoEvents::OUT
     }
 
     unsafe fn register_shared(
         &self,
-        sink: &mut dyn axpoll::SharedRegistrationSink,
-        events: IoEvents,
+        _sink: &mut dyn axpoll::SharedRegistrationSink,
+        _events: IoEvents,
     ) {
-        unsafe { self.inner.location().register_shared(sink, events) }
-    }
-
-    unsafe fn register_exclusive(
-        &self,
-        sink: &mut dyn axpoll::ExclusiveRegistrationSink,
-        events: IoEvents,
-    ) {
-        unsafe { self.inner.location().register_exclusive(sink, events) }
     }
 }
 
@@ -336,10 +341,9 @@ mod tests {
     };
 
     use axfs_ng_vfs::{
-        DeviceId, DirEntry, FileNode, FileNodeOps, Filesystem, FilesystemOps, Metadata,
-        MetadataUpdate, Mountpoint, NodeOps, NodePermission, NodeType, Reference, StatFs,
+        DeviceId, DirEntry, FileNode, Filesystem, FilesystemOps, Metadata, MetadataUpdate,
+        Mountpoint, NodeOps, NodePermission, NodeType, Reference, RegularFileOps, StatFs,
     };
-    use axpoll::{IoEvents, Pollable};
 
     use super::*;
 
@@ -385,6 +389,7 @@ mod tests {
         filesystem: &'static dyn FilesystemOps,
         metadata_updates: Arc<AtomicUsize>,
         read_record_size: Option<usize>,
+        packet_record: Option<Arc<std::sync::Mutex<alloc::vec::Vec<u8>>>>,
     }
 
     impl MetadataTrackingTestFile {
@@ -393,6 +398,7 @@ mod tests {
                 filesystem,
                 metadata_updates,
                 read_record_size: None,
+                packet_record: None,
             }
         }
     }
@@ -439,7 +445,9 @@ mod tests {
         }
 
         fn flags(&self) -> NodeFlags {
-            if self.read_record_size.is_some() {
+            if self.packet_record.is_some() {
+                NodeFlags::NON_CACHEABLE | NodeFlags::PACKET
+            } else if self.read_record_size.is_some() {
                 NodeFlags::NON_CACHEABLE
             } else {
                 NodeFlags::empty()
@@ -447,21 +455,18 @@ mod tests {
         }
     }
 
-    impl Pollable for MetadataTrackingTestFile {
-        fn poll(&self) -> IoEvents {
-            IoEvents::IN | IoEvents::OUT
-        }
-
-        unsafe fn register_shared(
-            &self,
-            _sink: &mut dyn axpoll::SharedRegistrationSink,
-            _events: IoEvents,
-        ) {
-        }
-    }
-
-    impl FileNodeOps for MetadataTrackingTestFile {
+    impl RegularFileOps for MetadataTrackingTestFile {
         fn read_at(&self, buf: &mut [u8], offset: u64) -> VfsResult<usize> {
+            if let Some(record) = &self.packet_record {
+                let record = record.lock().unwrap();
+                if offset >= record.len() as u64 {
+                    return Ok(0);
+                }
+                let record = &record[offset as usize..];
+                let count = record.len().min(buf.len());
+                buf[..count].copy_from_slice(&record[..count]);
+                return Ok(count);
+            }
             if let Some(record_size) = self.read_record_size {
                 let record = offset as usize / record_size;
                 if record >= 3 {
@@ -483,12 +488,19 @@ mod tests {
             }
         }
 
-        fn write_at(&self, _buf: &[u8], _offset: u64) -> VfsResult<usize> {
-            Err(VfsError::ReadOnlyFilesystem)
+        fn write_at(&self, buf: &[u8], offset: u64) -> VfsResult<usize> {
+            let Some(record) = &self.packet_record else {
+                return Err(VfsError::ReadOnlyFilesystem);
+            };
+            if offset != 0 || buf.last() == Some(&0xff) {
+                return Err(VfsError::InvalidInput);
+            }
+            *record.lock().unwrap() = buf.to_vec();
+            Ok(buf.len())
         }
 
-        fn append(&self, _buf: &[u8]) -> VfsResult<(usize, u64)> {
-            Err(VfsError::ReadOnlyFilesystem)
+        fn append(&self, buf: &[u8]) -> VfsResult<(usize, u64)> {
+            self.write_at(buf, 0).map(|count| (count, count as u64))
         }
 
         fn set_len(&self, _len: u64) -> VfsResult<()> {
@@ -497,11 +509,7 @@ mod tests {
     }
 
     fn test_entry(node: Arc<MetadataTrackingTestFile>) -> DirEntry {
-        DirEntry::new_file(
-            FileNode::new(node),
-            NodeType::RegularFile,
-            Reference::root(),
-        )
+        DirEntry::new_file(FileNode::new(node), Reference::root())
     }
 
     fn reset_drop_metadata_update_attempts() {
@@ -515,10 +523,13 @@ mod tests {
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         reset_drop_metadata_update_attempts();
         let metadata_updates = Arc::new(AtomicUsize::new(0));
-        let filesystem = Filesystem::new(Arc::new(TestFilesystem {
-            name: "readonly-file-drop-test",
-            readonly: true,
-        }));
+        let filesystem = Filesystem::new(
+            crate::filesystem_domain(),
+            Arc::new(TestFilesystem {
+                name: "readonly-file-drop-test",
+                readonly: true,
+            }),
+        );
         let mountpoint = Mountpoint::new_root(&filesystem);
         let location = Location::new(
             mountpoint,
@@ -544,10 +555,13 @@ mod tests {
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         reset_drop_metadata_update_attempts();
         let metadata_updates = Arc::new(AtomicUsize::new(0));
-        let filesystem = Filesystem::new(Arc::new(TestFilesystem {
-            name: "writable-file-drop-test",
-            readonly: false,
-        }));
+        let filesystem = Filesystem::new(
+            crate::filesystem_domain(),
+            Arc::new(TestFilesystem {
+                name: "writable-file-drop-test",
+                readonly: false,
+            }),
+        );
         let mountpoint = Mountpoint::new_root(&filesystem);
         let location = Location::new(
             mountpoint,
@@ -568,10 +582,13 @@ mod tests {
 
     #[test]
     fn direct_read_preserves_progress_before_a_later_error() {
-        let filesystem = Filesystem::new(Arc::new(TestFilesystem {
-            name: "direct-read-progress-test",
-            readonly: true,
-        }));
+        let filesystem = Filesystem::new(
+            crate::filesystem_domain(),
+            Arc::new(TestFilesystem {
+                name: "direct-read-progress-test",
+                readonly: true,
+            }),
+        );
         let mut node =
             MetadataTrackingTestFile::new(&READONLY_TEST_FILESYSTEM, Arc::new(AtomicUsize::new(0)));
         node.read_record_size = Some(32);
@@ -596,5 +613,58 @@ mod tests {
         assert_eq!(file.read(&mut last[..]).unwrap(), 32);
         assert_eq!(last, [b'C'; 32]);
         assert_eq!(file.read(&mut last[..]).unwrap(), 0);
+    }
+    #[cfg(feature = "vfs")]
+    #[test]
+    fn packet_append_rejects_a_complete_invalid_record_without_committing_its_prefix() {
+        let _guard = DROP_METADATA_UPDATE_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut node =
+            MetadataTrackingTestFile::new(&WRITABLE_TEST_FILESYSTEM, Arc::new(AtomicUsize::new(0)));
+        node.packet_record = Some(Arc::new(std::sync::Mutex::new(vec![3])));
+        let filesystem = Filesystem::new(
+            crate::filesystem_domain(),
+            Arc::new(TestFilesystem {
+                name: "packet-append-test",
+                readonly: false,
+            }),
+        );
+        let location = Location::new(
+            Mountpoint::new_root(&filesystem),
+            test_entry(Arc::new(node)),
+        );
+        let file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .append(true)
+            .open_loc(location)
+            .unwrap()
+            .into_file()
+            .unwrap();
+        assert!(matches!(file.backend().unwrap(), FileBackend::Direct(_)));
+        let mut invalid = vec![9; ax_io::DEFAULT_BUF_SIZE + 128];
+        *invalid.last_mut().unwrap() = 0xff;
+        let mut input = &invalid[..];
+        assert!(matches!(
+            file.write(&mut input),
+            Err(ax_io::Error::InvalidInput)
+        ));
+        let mut byte = [0];
+        assert_eq!(file.read_at(&mut byte[..], 0).unwrap(), 1);
+        assert_eq!(byte, [3]);
+
+        let payload = vec![7; invalid.len()];
+        let mut input = &payload[..];
+        assert_eq!(file.write(&mut input).unwrap(), payload.len());
+        let mut actual = vec![0; payload.len()];
+        assert_eq!(file.read_at(&mut actual[..], 0).unwrap(), payload.len());
+        assert_eq!(actual, payload);
+        assert!(matches!(
+            file.write_at(&invalid[..], 0),
+            Err(VfsError::InvalidInput)
+        ));
+        assert_eq!(file.read_at(&mut actual[..], 0).unwrap(), payload.len());
+        assert_eq!(actual, payload);
     }
 }

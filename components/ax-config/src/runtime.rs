@@ -1,6 +1,6 @@
 use std::{alloc::Layout, env, num::ParseIntError};
 
-use crate::{ConfigError, RuntimeOptions};
+use crate::{ConfigError, NoHzFullCpus, RuntimeOptions};
 
 /// Default fixed CPU capacity, independent of discovered online CPU count.
 pub const DEFAULT_CPU_CAPACITY: usize = 16;
@@ -24,6 +24,7 @@ pub struct RuntimeEnv {
     pub scheduler_tick_ms: Option<String>,
     pub thread_capacity: Option<String>,
     pub kernel_thread_stack_size: Option<String>,
+    pub nohz_full: Option<String>,
 }
 
 /// Effective runtime values returned by [`resolve_runtime`].
@@ -37,6 +38,7 @@ pub struct RuntimeValues {
     pub scheduler_tick_ms: u64,
     pub thread_capacity: usize,
     pub kernel_thread_stack_size: usize,
+    pub nohz_full: NoHzFullCpus,
 }
 
 impl RuntimeEnv {
@@ -51,6 +53,7 @@ impl RuntimeEnv {
             scheduler_tick_ms: capture("AX_SCHEDULER_TICK_MS")?,
             thread_capacity: capture("AX_THREAD_CAPACITY")?,
             kernel_thread_stack_size: capture("AX_KERNEL_THREAD_STACK_SIZE")?,
+            nohz_full: capture("AX_NOHZ_FULL")?,
         })
     }
 }
@@ -126,12 +129,27 @@ pub fn resolve_runtime(
         parse_usize,
     )?;
     validate_stack("runtime.kernel_thread_stack_size", kernel_thread_stack_size)?;
+    let nohz_full = match (options.nohz_full, env.nohz_full.as_deref()) {
+        (Some(cpus), _) => cpus,
+        (None, Some(cpus)) => cpus
+            .parse::<NoHzFullCpus>()
+            .map_err(|expected| ConfigError::invalid("AX_NOHZ_FULL", cpus, expected))?,
+        (None, None) => NoHzFullCpus::default(),
+    };
+    if !nohz_full.fits(cpu_capacity) {
+        return Err(ConfigError::invalid(
+            "runtime.nohz_full",
+            nohz_full,
+            "logical CPUs below the configured CPU capacity",
+        ));
+    }
     Ok(RuntimeValues {
         cpu_capacity,
         task_stack_size,
         scheduler_tick_ms,
         thread_capacity,
         kernel_thread_stack_size,
+        nohz_full,
     })
 }
 
@@ -143,6 +161,7 @@ pub fn load_build_env() -> Result<RuntimeValues, ConfigError> {
         "AX_SCHEDULER_TICK_MS",
         "AX_THREAD_CAPACITY",
         "AX_KERNEL_THREAD_STACK_SIZE",
+        "AX_NOHZ_FULL",
     ] {
         println!("cargo:rerun-if-env-changed={key}");
     }

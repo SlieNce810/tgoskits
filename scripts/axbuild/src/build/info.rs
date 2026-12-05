@@ -694,6 +694,7 @@ pub(crate) fn into_base_cargo_config(
         "AX_KERNEL_THREAD_STACK_SIZE".into(),
         runtime.kernel_thread_stack_size.to_string(),
     );
+    env.insert("AX_NOHZ_FULL".into(), runtime.nohz_full.to_string());
     Cargo {
         env,
         target,
