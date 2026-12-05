@@ -2,14 +2,6 @@ use core::mem::size_of;
 
 #[cfg(all(target_arch = "riscv64", feature = "fp-simd"))]
 use riscv::register::sstatus;
-#[cfg(target_arch = "riscv32")]
-use riscv::{
-    interrupt::{
-        Trap,
-        machine::{Exception as E, Interrupt as I},
-    },
-    register::{mcause as cause_reg, mtval as tval_reg},
-};
 #[cfg(target_arch = "riscv64")]
 use riscv::{
     interrupt::{
@@ -38,6 +30,17 @@ struct RawTrapFrame(TrapFrame);
 const _: () = {
     assert!(size_of::<RawTrapFrame>() == size_of::<TrapFrame>());
     assert!(core::mem::align_of::<RawTrapFrame>() == core::mem::align_of::<TrapFrame>());
+    // RISC-V psABI (ilp32/ilp32f/lp64/lp64d) requires 16-byte stack alignment
+    // at C call boundaries; trap assembly subtracts `size_of::<RawTrapFrame>()`.
+    assert!(size_of::<RawTrapFrame>().is_multiple_of(16));
+};
+
+#[cfg(target_arch = "riscv32")]
+const _: () = {
+    assert!(core::mem::offset_of!(TrapFrame, mepc) == 32 * size_of::<usize>());
+    assert!(core::mem::offset_of!(TrapFrame, mstatus) == 33 * size_of::<usize>());
+    assert!(core::mem::offset_of!(TrapFrame, mcause) == 34 * size_of::<usize>());
+    assert!(core::mem::offset_of!(TrapFrame, mtval) == 35 * size_of::<usize>());
 };
 
 /// Lifetime-bound view of a kernel-origin RISC-V trap frame.
@@ -179,6 +182,51 @@ unsafe extern "C" fn riscv_trap_handler(raw_tf: *mut RawTrapFrame) {
     handle_trap(&mut tf);
 }
 
+#[cfg(target_arch = "riscv32")]
+fn handle_trap(tf: &mut KernelTrapFrame<'_>) {
+    const INTERRUPT_BIT: usize = 1usize << (usize::BITS - 1);
+    const EXCCODE_MASK: usize = 0xfff;
+    const EXCEPTION_BREAKPOINT: usize = 3;
+
+    // Use the saved `mcause` so CLIC `mpil`/`mpp`/`mpie` bits in `[29:16]` do
+    // not interfere with cause decoding, while both standard CLINT/PLIC (3/7/11)
+    // and CLIC peripheral IDs (16..4095) live in the low 12 bits.
+    let raw_cause = tf.raw.0.mcause;
+    let is_interrupt = (raw_cause & INTERRUPT_BIT) != 0;
+    let code = raw_cause & EXCCODE_MASK;
+
+    #[cfg(feature = "exception-table")]
+    let fixed = !is_interrupt
+        && matches!(code, 0 | 1 | 4 | 5 | 6 | 7 | 12 | 13 | 15 | 20 | 21 | 23)
+        && tf.raw.0.fixup_nofault_exception();
+    #[cfg(not(feature = "exception-table"))]
+    let fixed = false;
+
+    if !fixed {
+        if is_interrupt {
+            crate::trap::dispatch_irq(
+                INTERRUPT_BIT | code,
+                crate::trap::TrapOrigin::Kernel,
+                Some(tf.snapshot().interrupted_context()),
+            );
+        } else if code == EXCEPTION_BREAKPOINT {
+            handle_breakpoint(tf);
+        } else {
+            let snapshot = tf.snapshot();
+            let bt = crate::trap::diagnostics::BacktraceDisplay(snapshot.backtrace_registers());
+            panic!(
+                "Unhandled machine trap cause={raw_cause:#x} (code={code}) @ {:#x}, \
+                 mtval={:#x}:\n{:#x?}\n{}",
+                tf.ip(),
+                tf.raw.0.mtval,
+                snapshot,
+                bt
+            );
+        }
+    }
+}
+
+#[cfg(target_arch = "riscv64")]
 fn handle_trap(tf: &mut KernelTrapFrame<'_>) {
     let cause_csr = cause_reg::read();
     // Only explicitly registered nofault PCs may bypass normal trap policy;

@@ -50,6 +50,19 @@ macro_rules! __asm_xlen_macros {
         .macro TRAP_RETURN
             mret
         .endm
+        // Preserve mcause (including CLIC mpil/mpp/mpie) and mtval on RV32.
+        // Clobbers only t1 so t2 (saved mstatus) remains intact.
+        .macro TRAP_SAVE_EXTRA_CSRS
+            csrr t1, mcause
+            STR  t1, sp, 34
+            csrr t1, mtval
+            STR  t1, sp, 35
+        .endm
+        // Restore mcause before mepc/mstatus so CLIC mret restores mpil cleanly.
+        .macro TRAP_RESTORE_EXTRA_CSRS
+            LDR  t0, sp, 34
+            csrw mcause, t0
+        .endm
         "#
     };
 }
@@ -103,6 +116,10 @@ macro_rules! __asm_xlen_macros {
         .endm
         .macro TRAP_RETURN
             sret
+        .endm
+        .macro TRAP_SAVE_EXTRA_CSRS
+        .endm
+        .macro TRAP_RESTORE_EXTRA_CSRS
         .endm
         "#
     };

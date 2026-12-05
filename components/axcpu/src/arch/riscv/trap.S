@@ -1,5 +1,5 @@
 .section .text
-.balign 4
+.balign 256
 .global trap_vector_base
 trap_vector_base:
     // LinuxCurrent owns tp as the pinned execution-context header. In kernel
@@ -53,6 +53,7 @@ trap_vector_base:
     TRAP_CSRR_STATUS t2
     STR     t1, sp, 32          // tf.epc
     STR     t2, sp, 33          // tf.status
+    TRAP_SAVE_EXTRA_CSRS
 
     // Kernel Rust always sees the psABI global pointer, trusted kernel tp, and
     // canonical scratch=0.
@@ -118,6 +119,7 @@ enter_user:
     mv      sp, a0
 
 .Ltrap_return:
+    TRAP_RESTORE_EXTRA_CSRS
     LDR     t0, sp, 32
     LDR     t1, sp, 33
     TRAP_CSRW_EPC t0

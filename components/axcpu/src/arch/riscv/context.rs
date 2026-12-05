@@ -110,6 +110,12 @@ pub struct TrapFrame {
     /// Supervisor Status Register.
     #[cfg(target_arch = "riscv64")]
     pub sstatus: Sstatus,
+    /// Machine Cause Register (preserves CLIC `mpil`/`mpp`/`mpie` across returns).
+    #[cfg(target_arch = "riscv32")]
+    pub mcause: usize,
+    /// Machine Trap Value Register (also pads RV32 `TrapFrame` to 16-byte alignment).
+    #[cfg(target_arch = "riscv32")]
+    pub mtval: usize,
 }
 
 impl Default for TrapFrame {
@@ -124,6 +130,10 @@ impl Default for TrapFrame {
             mstatus: Mstatus::from_bits(0),
             #[cfg(target_arch = "riscv64")]
             sstatus: Sstatus::from_bits(0),
+            #[cfg(target_arch = "riscv32")]
+            mcause: 0,
+            #[cfg(target_arch = "riscv32")]
+            mtval: 0,
         }
     }
 }
@@ -161,6 +171,8 @@ impl TrapFrame {
         core::cfg_select! {
             target_arch = "riscv32" => {
                 self.mstatus.set_mpp(previous.mstatus.mpp());
+                self.mcause = previous.mcause;
+                self.mtval = previous.mtval;
             }
             target_arch = "riscv64" => {
                 self.sstatus.set_spp(previous.sstatus.spp());

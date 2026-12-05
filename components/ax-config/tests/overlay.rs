@@ -62,6 +62,8 @@ fn base() -> Config {
             runtime: RuntimeOptions {
                 task_stack_size: Some(4112),
                 scheduler_tick_ms: Some(5),
+                thread_capacity: Some(64),
+                kernel_thread_stack_size: Some(8192),
                 ..Default::default()
             },
         },
@@ -97,7 +99,7 @@ fn static_composition_and_sparse_overlay_follow_the_ordered_edit_contract() {
         source,
         r#"
 preset = "synthetic"
-unset = ["env.DELETE", "runtime.scheduler_tick_ms", "max_cpu_num", "app-c", "env.ABSENT"]
+unset = ["env.DELETE", "runtime.scheduler_tick_ms", "runtime.thread_capacity", "runtime.kernel_thread_stack_size", "max_cpu_num", "app-c", "env.ABSENT"]
 features = ["replacement", "duplicate", "duplicate"]
 features_add = ["added", "added", "duplicate"]
 features_remove = ["replacement", "not-present"]
@@ -121,6 +123,8 @@ NEW = "unaltered $HOME/path with spaces"
     assert_eq!(config.common.max_cpu_num, None);
     assert_eq!(config.common.runtime.task_stack_size, Some(4112));
     assert_eq!(config.common.runtime.scheduler_tick_ms, None);
+    assert_eq!(config.common.runtime.thread_capacity, None);
+    assert_eq!(config.common.runtime.kernel_thread_stack_size, None);
     assert_eq!(config.app_c, None);
     assert_eq!(
         config.common.env,

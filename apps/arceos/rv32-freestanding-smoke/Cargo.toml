@@ -13,5 +13,5 @@ ax-std = { workspace = true, default-features = false, features = [
     "tlsf",
     "axplat-riscv32-qemu-virt",
 ] }
-ax-hal = { workspace = true, default-features = false, features = ["axplat-riscv32-qemu-virt"] }
+kernutil.workspace = true
 

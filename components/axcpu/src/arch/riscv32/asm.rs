@@ -43,3 +43,17 @@ pub unsafe fn write_trap_vector_base(vector: usize) {
     // SAFETY: validated by the caller and owned by the current hart.
     unsafe { riscv::register::mtvec::write(value) };
 }
+
+/// Installs a CLIC non-vectored machine trap vector (`mtvec[1:0] = 0b11`).
+///
+/// # Safety
+/// The current hart must implement RISC-V CLIC mode and `vector` must be at
+/// least 64-byte aligned, pointing to a permanent machine-mode trap entry that
+/// preserves `mcause` across `mret`.
+#[inline]
+pub unsafe fn write_clic_trap_vector_base(vector: usize) {
+    debug_assert_eq!(vector & 0x3f, 0, "CLIC mtvec base must be 64-byte aligned");
+    let encoded = (vector & !0x3f) | 0b11;
+    // SAFETY: caller upholds CLIC hardware support and permanent vector alignment.
+    unsafe { core::arch::asm!("csrw mtvec, {}", in(reg) encoded, options(nostack)) };
+}

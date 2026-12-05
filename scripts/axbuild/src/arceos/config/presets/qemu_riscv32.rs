@@ -1,4 +1,4 @@
-use ax_config::{CommonDefaults, CommonPreset, LogLevel, boards};
+use ax_config::{CommonDefaults, CommonPreset, LogLevel, RuntimeOptions, boards};
 
 use super::ArceosPreset;
 
@@ -9,7 +9,12 @@ pub(super) static QEMU_RISCV32: ArceosPreset = ArceosPreset {
         CommonDefaults {
             log: LogLevel::Warn,
             max_cpu_num: Some(1),
-            ..CommonDefaults::DEFAULT
+            runtime: RuntimeOptions {
+                task_stack_size: Some(16 * 1024),
+                thread_capacity: Some(32),
+                kernel_thread_stack_size: Some(8 * 1024),
+                ..CommonDefaults::DEFAULT.runtime
+            },
         },
     )
     .with_env(&[("AX_PLATFORM_CRATE", "axplat_riscv32_qemu_virt")]),
