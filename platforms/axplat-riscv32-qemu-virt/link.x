@@ -89,6 +89,8 @@ SECTIONS {
          __CPU_LOCAL_TEMPLATE_END + 1 ==
              ADDR(.percpu.template) + SIZEOF(.percpu.template),
          "CPU area end sentinel must follow every template object")
+  ASSERT(SIZEOF(.percpu.template) <= 16384,
+         "per-CPU template exceeds static RV32 PERCPU_STORAGE_SIZE")
 
   .data : ALIGN(8) {
     _sdata = .;

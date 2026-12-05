@@ -106,12 +106,10 @@ pub fn resolve_percpu_irq(irq: usize) -> IrqId {
     #[cfg(any(target_arch = "riscv64", target_arch = "riscv32"))]
     {
         const RISCV_INTERRUPT_BIT: usize = 1usize << (usize::BITS as usize - 1);
+        const RISCV_CAUSE_MASK: usize = 0xfff;
 
         if irq & RISCV_INTERRUPT_BIT != 0 {
-            return IrqId::new(
-                CPU_LOCAL_IRQ_DOMAIN,
-                HwIrq((irq & !RISCV_INTERRUPT_BIT) as u32),
-            );
+            return IrqId::new(CPU_LOCAL_IRQ_DOMAIN, HwIrq((irq & RISCV_CAUSE_MASK) as u32));
         }
     }
 

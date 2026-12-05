@@ -1,5 +1,5 @@
 .section .text
-.balign 4
+.balign 256
 .global trap_vector_base
 trap_vector_base:
     // UnikernelTls keeps the CPU-area prefix in the scratch CSR (sscratch on
@@ -41,6 +41,7 @@ trap_vector_base:
     TRAP_CSRR_STATUS t2
     STR     t1, sp, 32
     STR     t2, sp, 33
+    TRAP_SAVE_EXTRA_CSRS
     TRAP_CSRW_SCRATCH t0
     .option push
     .option norelax
@@ -97,6 +98,7 @@ enter_user:
     mv      sp, a0
 
 .Ltrap_return:
+    TRAP_RESTORE_EXTRA_CSRS
     LDR     t0, sp, 32
     LDR     t1, sp, 33
     TRAP_CSRW_EPC t0

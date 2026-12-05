@@ -124,6 +124,21 @@ pub mod serial {
         None
     }
 
+    #[cfg(any(
+        test,
+        all(
+            feature = "uspace",
+            not(feature = "host-test"),
+            any(feature = "ipi", feature = "wake-ipi")
+        )
+    ))]
+    pub(crate) fn try_publish_deferred_record(
+        _meta: ax_log::RecordMeta,
+        _args: core::fmt::Arguments<'_>,
+    ) -> Option<ax_log::PublishStatus> {
+        None
+    }
+
     pub(crate) fn emergency_write(_args: core::fmt::Arguments<'_>) -> Option<usize> {
         None
     }

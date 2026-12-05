@@ -11,12 +11,12 @@ pub use ax_plat::time::{
 };
 
 pub fn try_init_epoch_offset(epoch_time_nanos: u64) -> bool {
-    #[cfg(any(test, feature = "host-test"))]
+    #[cfg(any(test, feature = "host-test", not(ax_platform_selected)))]
     {
         let _ = epoch_time_nanos;
         false
     }
 
-    #[cfg(not(any(test, feature = "host-test")))]
+    #[cfg(all(ax_platform_selected, not(any(test, feature = "host-test"))))]
     crate::platform::try_init_epoch_offset(epoch_time_nanos)
 }

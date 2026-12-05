@@ -80,13 +80,13 @@ pub fn memory_regions() -> impl Iterator<Item = PhysMemRegion> {
 }
 
 pub fn boot_stack_bounds(cpu_id: usize) -> (VirtAddr, usize) {
-    #[cfg(any(test, feature = "host-test"))]
+    #[cfg(any(test, feature = "host-test", not(ax_platform_selected)))]
     {
         let _ = cpu_id;
         (va!(0), 0)
     }
 
-    #[cfg(not(any(test, feature = "host-test")))]
+    #[cfg(all(ax_platform_selected, not(any(test, feature = "host-test"))))]
     crate::platform::boot_stack_bounds(cpu_id)
 }
 

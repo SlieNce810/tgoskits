@@ -1,5 +1,0 @@
-arch = "riscv32"
-platform = "axplat-riscv32-qemu-virt"
-cpu_capacity = 1
-thread_capacity = 32
-kernel_thread_stack_size = 4096
