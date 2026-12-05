@@ -66,10 +66,13 @@ impl ax_plat::mem::MemIf for Machine {
         false
     }
 
-    // Internal HP SRAM is directly coherent for CPU accesses; external PSRAM
-    // L2 cache maintenance is wired in Phase 4.
-    fn dcache_range(_op: DCacheOp, _addr: VirtAddr, _size: usize) {
-        ax_cpu::barrier::data_fence();
+    fn dcache_range(op: DCacheOp, addr: VirtAddr, size: usize) {
+        let base = addr.as_usize();
+        match op {
+            DCacheOp::Clean => somehal::arch::cache::dcache_clean(base, size),
+            DCacheOp::Invalidate => somehal::arch::cache::dcache_invalidate(base, size),
+            DCacheOp::CleanInvalidate => somehal::arch::cache::dcache_clean_invalidate(base, size),
+        }
     }
 
     fn dma_coherent_before_map_uncached(_addr: VirtAddr, _size: usize) {

@@ -14,15 +14,19 @@ use super::registers::GeneralRegisters;
 #[cfg(feature = "context")]
 use crate::{KernelTlsBase, TaskLocalState, context::TaskAnchor};
 
-/// Floating-point registers of RISC-V.
+/// Floating-point registers of RISC-V (`f0..f31`, `fcsr`, and `FS` state).
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
 pub struct FpState {
-    /// the state of the RISC-V Floating-Point Unit (FPU)
+    /// Hardware floating-point register file (`u32` for RV32F, `u64` for RV64D).
+    #[cfg(target_arch = "riscv64")]
     pub fp: [u64; 32],
-    /// the floating-point control and status register
+    /// Hardware single-precision floating-point register file (`f0..f31`).
+    #[cfg(target_arch = "riscv32")]
+    pub fp: [u32; 32],
+    /// The floating-point control and status register.
     pub fcsr: usize,
-    /// the floating-point status (dirty, clean, off)
+    /// The floating-point status (dirty, clean, initial, off).
     pub fs: FS,
 }
 
@@ -36,7 +40,35 @@ impl Default for FpState {
     }
 }
 
-#[cfg(all(target_arch = "riscv64", feature = "fp-simd"))]
+#[cfg(feature = "fp-simd")]
+#[inline]
+fn read_hw_fs() -> FS {
+    #[cfg(target_arch = "riscv64")]
+    {
+        sstatus::read().fs()
+    }
+    #[cfg(target_arch = "riscv32")]
+    {
+        mstatus::read().fs()
+    }
+}
+
+#[cfg(feature = "fp-simd")]
+#[inline]
+unsafe fn write_hw_fs(fs: FS) {
+    #[cfg(target_arch = "riscv64")]
+    {
+        // SAFETY: Caller guarantees IRQ-disabled, CPU-pinned context ownership.
+        unsafe { sstatus::set_fs(fs) };
+    }
+    #[cfg(target_arch = "riscv32")]
+    {
+        // SAFETY: Caller guarantees IRQ-disabled, CPU-pinned M-mode context ownership.
+        unsafe { mstatus::set_fs(fs) };
+    }
+}
+
+#[cfg(feature = "fp-simd")]
 impl FpState {
     /// Restores the floating-point registers from this FP state
     #[inline]
@@ -61,7 +93,7 @@ impl FpState {
     /// Saves the current task's FP state (if needed) and restores the next task's FP state
     pub fn switch_to(&mut self, next_fp_state: &FpState) {
         // get the real FP state of the current task
-        let current_fs = sstatus::read().fs();
+        let current_fs = read_hw_fs();
         // save the current task's FP state
         if current_fs == FS::Dirty {
             // we need to save the current task's FP state
@@ -76,8 +108,8 @@ impl FpState {
         // state is published only after the register image is complete.
         if matches!(next_fp_state.fs, FS::Clean | FS::Initial) {
             // SAFETY: the scheduler calls this handoff with IRQs disabled and
-            // preemption pinned; sstatus changes only the current hart.
-            unsafe { sstatus::set_fs(FS::Dirty) };
+            // preemption pinned; status FS changes only the current hart.
+            unsafe { write_hw_fs(FS::Dirty) };
         }
         // restore the next task's FP state
         match next_fp_state.fs {
@@ -88,7 +120,7 @@ impl FpState {
         }
         // SAFETY: the same IRQ-disabled, CPU-pinned handoff still owns this
         // hart, and every FS variant is a valid architectural encoding.
-        unsafe { sstatus::set_fs(next_fp_state.fs) };
+        unsafe { write_hw_fs(next_fp_state.fs) };
     }
 }
 
@@ -393,7 +425,7 @@ impl TaskContext {
 
     /// Completes FP/SIMD work before current-context publication.
     pub fn prepare_switch_to(&mut self, _next_ctx: &Self) {
-        #[cfg(all(target_arch = "riscv64", feature = "fp-simd"))]
+        #[cfg(feature = "fp-simd")]
         {
             self.fp_state.switch_to(&_next_ctx.fp_state);
         }
@@ -413,7 +445,7 @@ impl TaskContext {
     }
 }
 
-#[cfg(all(target_arch = "riscv64", feature = "fp-simd"))]
+#[cfg(feature = "fp-simd")]
 #[unsafe(naked)]
 unsafe extern "C" fn save_fp_registers(fp_state: &mut FpState) {
     naked_asm!(
@@ -426,7 +458,7 @@ unsafe extern "C" fn save_fp_registers(fp_state: &mut FpState) {
     )
 }
 
-#[cfg(all(target_arch = "riscv64", feature = "fp-simd"))]
+#[cfg(feature = "fp-simd")]
 #[unsafe(naked)]
 unsafe extern "C" fn restore_fp_registers(fp_state: &FpState) {
     naked_asm!(
@@ -439,7 +471,7 @@ unsafe extern "C" fn restore_fp_registers(fp_state: &FpState) {
     )
 }
 
-#[cfg(all(target_arch = "riscv64", feature = "fp-simd"))]
+#[cfg(feature = "fp-simd")]
 #[unsafe(naked)]
 unsafe extern "C" fn clear_fp_registers() {
     naked_asm!(

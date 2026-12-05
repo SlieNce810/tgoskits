@@ -145,3 +145,25 @@ pub const LP_WDT_SWD_AUTO_FEED_EN: u32 = 1 << 18;
 
 /// Shared write-protection unlock key for LP_WDT, SWD, and TIMG WDTs.
 pub const WDT_WRITE_KEY: u32 = 0x50d8_3aa1;
+
+/// L1/L2 Cache controller register base (rev3 / `hw_ver3`).
+pub const CACHE_BASE: usize = 0x3FF1_0000;
+pub const CACHE_SIZE: usize = 0x400;
+pub const CACHE_SYNC_CTRL_OFFSET: usize = 0x98;
+pub const CACHE_SYNC_MAP_OFFSET: usize = 0x9c;
+pub const CACHE_SYNC_ADDR_OFFSET: usize = 0xa0;
+pub const CACHE_SYNC_SIZE_OFFSET: usize = 0xa4;
+pub const CACHE_INVALIDATE_ENA: u32 = 1 << 0;
+pub const CACHE_WRITEBACK_ENA: u32 = 1 << 2;
+pub const CACHE_WRITEBACK_INVALIDATE_ENA: u32 = 1 << 3;
+pub const CACHE_SYNC_DONE: u32 = 1 << 4;
+pub const CACHE_MAP_L1_DCACHE: u32 = 1 << 4;
+pub const CACHE_MAP_L2_CACHE: u32 = 1 << 5;
+pub const CACHE_LINE_SIZE: usize = 64;
+
+/// Cached internal HP SRAM (L2MEM) physical range.
+pub const HP_SRAM_CACHED_START: usize = 0x4FF0_0000;
+pub const HP_SRAM_CACHED_END: usize = 0x4FFC_0000;
+/// External PSRAM cached XIP window (`SOC_EXTRAM`).
+pub const PSRAM_CACHED_START: usize = 0x4800_0000;
+pub const PSRAM_CACHED_END: usize = 0x4C00_0000;

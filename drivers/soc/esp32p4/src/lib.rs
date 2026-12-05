@@ -4,6 +4,7 @@
 
 use mmio_api::MmioRaw;
 
+pub mod cache;
 #[cfg(target_arch = "riscv32")]
 pub mod clic;
 pub mod console;
@@ -41,6 +42,7 @@ impl Peripherals {
 /// Physical MMIO windows used by early ESP32-P4 HP-core drivers.
 pub const MMIO_RANGES: &[(usize, usize)] = &[
     (regs::CLIC_BASE, regs::CLIC_SIZE),
+    (regs::CACHE_BASE, regs::CACHE_SIZE),
     (regs::TIMG0_BASE, regs::TIMG_SIZE),
     (regs::TIMG1_BASE, regs::TIMG_SIZE),
     (regs::UART0_BASE, regs::UART0_SIZE),

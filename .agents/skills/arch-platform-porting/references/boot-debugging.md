@@ -73,6 +73,20 @@ M-mode `mret`，不要用 S-mode CSR 或假页表代替。链接验收使用
 `rv32-freestanding-smoke`），不接入 `std`、StarryOS、Axvisor、交叉编译测试、
 Linux rootfs 或 direct QEMU 宿主 initramfs（跳过 `AXBT` initramfs 注入）。
 
+## ESP32-P4 RV32 双核与硬件 FPU
+
+ESP32-P4 rev3（`hw_ver3`）复用上述 RV32 M-mode 静态链接路径，但通过 `esp-idf` 功能开关接入 `someboot`、`somehal`、`axplat-dyn` 与 `drivers/soc/esp32p4`（`esp32p4-peripherals`）。`axbuild` 提供两个预设：`esp32p4-devkit`（软浮点 `riscv32imac-unknown-none-elf`，默认单核，可 `--smp 2`）与 `esp32p4-devkit-fpu`（硬件单精度浮点 `riscv32imafc-unknown-none-elf`，`ilp32f` + `fp-simd`，默认双核）。打包、烧录与串口冷复位验证使用 `scripts/esp32p4-board.py`（仅写入 `0x10000` factory 分区，保留板卡 `0x2000` 二级引导程序与 `0x8000` 分区表）。
+
+内存与链接契约（`components/ax-config/src/boards/esp32p4_devkit.ld`）：HP L2MEM `0x4FF0_0000..0x4FF4_0000`（256 KiB）由二级引导程序保留为 L2 Cache；应用可用 HP SRAM 为 `0x4FF4_0000..0x4FFAEFC0`（含双核各 24 KiB 启动栈与双份 4 KiB per-CPU 区域，其后为 TLSF 堆）；`0x4000_0020` 放置 256 字节 `.app_descriptor`，`0x4010_0100` 放置 XIP `.text`。运行时线程与内核线程栈均为 `16 KiB`（`8 KiB` 内核线程栈在双核调度与 FPU 压力下会溢出到堆中）。
+
+CLIC 非向量陷阱与双核中断契约：
+
+- `ax_cpu::boot::init_clic_trap()` 将 256 字节对齐的 `trap_vector_base` 以 `mtvec[1:0] = 0b11` 写入 `mtvec`，`TrapFrame` 在 RV32 上占 144 字节（16 字节对齐，保存 `mepc`/`mstatus`/`mcause`/`mtval`），`handle_trap` 仅解码 `mcause & 0xfff`。
+- **关键 CLIC `mintstatus.mil` 规则**：ArceOS 允许在 `riscv_trap_handler` 中通过 `context_switch_raw`（`ret` 而非 `mret`）直接切走任务。因此 `TRAP_SAVE_EXTRA_CSRS` 必须在进入 Rust 前执行一次合成 `mret` 将当前核的 `mintstatus.mil` 降回 `0`（同时保持 `mstatus.MIE = 0` 与原 `mstatus.FS`，且只改写 `t1`/`t3` 以保留 `trap_tls.S` 的 `t0` 和 `t2`）。写入 `mcause` 时**必须置位 bit 31（`0xb000_0000` = `Interrupt=1 | MPP=M | MPIE=0 | MPIL=0`）**：在 ESP32-P4 CLIC 硬件上，`mcause.Interrupt == 0` 时 `mret` 按同步异常返回处理而不会把 `mcause.mpil` 恢复到 `mintstatus.mil`，会导致该核在抢占切换后永久屏蔽同级 CLIC 中断（典型现象是 `mstatus.MIE=1`、`SYSTIMER_INT_ST != 0`、`clic17/19` 的 `IP=IE=1` 且 `mintthresh=0`，但核完全不进中断）。
+- 调试卡死时可开启 `ASSIST_DEBUG`（`0x3FF0_6000`）的 `CORE_{0,1}_RCD_EN`（`0x44`/`0xc4` 写 `0x3`）直接读取两核实时 `PDEBUGPC`/`PDEBUGSP`（`0x48`/`0x4c` 与 `0xc8`/`0xcc`），并对照 `SYSTIMER`（`0x500E_2000`）的 `INT_RAW`/`INT_ST` 与本核 CLIC 寄存器（`0x2080_1000 + 4*v`）；ESP32-P4 rev3 的 `mintstatus` CSR 号为 `0xFB1`（不是早期草案的 `0x346`），`mintthresh` 为 `0x347`。
+- 双核定时器与 IPI：`SYSTIMER` Unit 0（16 MHz）分配 Target 0（Core 0，`INTMTX` 53 -> CLIC 17）、Target 1（52 位计数器纪元维护，`INTMTX` 54 -> CLIC 18）、Target 2（Core 1，`INTMTX` 55 -> CLIC 17）；跨核 IPI 使用 `FROM_CPU_INTR0/1`（`INTMTX` 79/80 -> CLIC 19），各核在 `enable_timer_core0/1` 中完成本地 CLIC 与 IPI 路由初始化。Core 1 通过 `HP_SYS_CLKRST`/`PMU`/`LP_SYS_BOOT_ADDR_HP_CORE1` 释放并进入 `someboot::_start_secondary`。
+- 硬件 FPU 与缓存：`axplat-dyn::init` 在主核与从核早期阶段均调用 `ax_cpu::registers::enable_fp()`（置 `mstatus.FS = Initial` 并清零 `fcsr`）；`FpState` 在 RV32 下以 `[u32; 32]` + `fsw`/`flw` 切换，`handle_trap` 返回前同步当前硬件 `mstatus.FS` 到 `TrapFrame`。L1/L2 数据缓存范围维护通过 `CACHE_BASE = 0x3FF1_0000`（64 字节缓存行，`CACHE_SYNC_CTRL/MAP/ADDR/SIZE`）接入 `somehal::cache` -> `axplat-dyn::MemIf::dcache_range`；非对齐失效自动升级为写回并失效。
+
 ## 分层映射
 
 | 层 | 常见文件 | 必须一致的内容 |

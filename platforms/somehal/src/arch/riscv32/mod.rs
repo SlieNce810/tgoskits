@@ -5,6 +5,7 @@ use mmio_api::MmioRaw;
 // Link the RV32 machine-mode entry selected by the board linker script.
 use someboot as _;
 
+pub mod cache;
 pub mod console;
 mod mem;
 pub mod smp;

@@ -8,6 +8,7 @@ publish = false
 default = []
 qemu-virt = ["ax-std/axplat-riscv32-qemu-virt"]
 esp32p4 = ["ax-std/esp-idf"]
+fp-simd = ["ax-std/fp-simd"]
 smp = ["ax-std/smp"]
 
 [dependencies]
