@@ -47,7 +47,11 @@ impl InitIf for InitIfImpl {
 
 #[cfg(all(
     feature = "fp-simd",
-    any(target_arch = "aarch64", target_arch = "loongarch64")
+    any(
+        target_arch = "aarch64",
+        target_arch = "loongarch64",
+        target_arch = "riscv32"
+    )
 ))]
 fn enable_fp_simd() {
     ax_cpu::registers::enable_fp();
@@ -56,11 +60,16 @@ fn enable_fp_simd() {
         ax_cpu::registers::enable_lsx();
         ax_cpu::registers::enable_lasx();
     }
+    #[cfg(not(target_arch = "riscv32"))]
     debug!("axplat-dyn: fp/simd enabled");
 }
 
 #[cfg(not(all(
     feature = "fp-simd",
-    any(target_arch = "aarch64", target_arch = "loongarch64")
+    any(
+        target_arch = "aarch64",
+        target_arch = "loongarch64",
+        target_arch = "riscv32"
+    )
 )))]
 fn enable_fp_simd() {}

@@ -35,7 +35,10 @@ pub(crate) fn resolve_cargo_config(
 const STATIC_RV32_PLATFORM_CRATE: &str = "axplat_riscv32_qemu_virt";
 
 fn is_static_rv32_target(target: &str) -> bool {
-    target == ax_config::boards::TARGET_RISCV32
+    matches!(
+        target,
+        ax_config::boards::TARGET_RISCV32 | ax_config::boards::TARGET_RISCV32_F
+    )
 }
 
 fn resolve_cargo_config_with_defaults(

@@ -13,11 +13,6 @@ compile_error!("RISC-V RV32 M-mode does not support user space");
 #[cfg(feature = "virtualization")]
 compile_error!("RISC-V RV32 M-mode does not support virtualization in this backend");
 
-#[cfg(feature = "fp-simd")]
-compile_error!(
-    "RISC-V RV32 M-mode does not support hardware floating-point (fp-simd) in this backend"
-);
-
 #[cfg(feature = "riscv-thead-mae")]
 compile_error!("RISC-V RV32 M-mode does not support T-Head MAE extensions");
 

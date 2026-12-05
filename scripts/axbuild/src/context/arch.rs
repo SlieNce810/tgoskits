@@ -30,6 +30,7 @@ pub(crate) struct LinuxQemuSpec {
 pub(crate) struct ArchSpec {
     pub(crate) arch: &'static str,
     pub(crate) target: &'static str,
+    pub(crate) extra_targets: &'static [&'static str],
     pub(crate) default_rootfs_image: Option<&'static str>,
     pub(crate) cross_compile: Option<CrossCompileSpec>,
     pub(crate) linux_qemu: Option<LinuxQemuSpec>,
@@ -41,6 +42,7 @@ const ARCH_SPECS: &[ArchSpec] = &[
     ArchSpec {
         arch: "aarch64",
         target: ax_config::boards::TARGET_AARCH64,
+        extra_targets: &[],
         default_rootfs_image: Some("rootfs-aarch64-alpine.img"),
         cross_compile: Some(CrossCompileSpec {
             llvm_target: "aarch64-linux-musl",
@@ -65,6 +67,7 @@ const ARCH_SPECS: &[ArchSpec] = &[
     ArchSpec {
         arch: "x86_64",
         target: ax_config::boards::TARGET_X86_64,
+        extra_targets: &[],
         default_rootfs_image: Some("rootfs-x86_64-alpine.img"),
         cross_compile: Some(CrossCompileSpec {
             llvm_target: "x86_64-linux-musl",
@@ -89,6 +92,7 @@ const ARCH_SPECS: &[ArchSpec] = &[
     ArchSpec {
         arch: "riscv64",
         target: ax_config::boards::TARGET_RISCV64,
+        extra_targets: &[],
         default_rootfs_image: Some("rootfs-riscv64-alpine.img"),
         cross_compile: Some(CrossCompileSpec {
             llvm_target: "riscv64-linux-musl",
@@ -113,6 +117,7 @@ const ARCH_SPECS: &[ArchSpec] = &[
     ArchSpec {
         arch: "riscv32",
         target: ax_config::boards::TARGET_RISCV32,
+        extra_targets: &[ax_config::boards::TARGET_RISCV32_F],
         default_rootfs_image: None,
         cross_compile: None,
         linux_qemu: None,
@@ -122,6 +127,7 @@ const ARCH_SPECS: &[ArchSpec] = &[
     ArchSpec {
         arch: "loongarch64",
         target: ax_config::boards::TARGET_LOONGARCH64,
+        extra_targets: &[],
         default_rootfs_image: Some("rootfs-loongarch64-alpine.img"),
         cross_compile: Some(CrossCompileSpec {
             llvm_target: "loongarch64-linux-musl",
@@ -148,6 +154,7 @@ const ARCH_SPECS: &[ArchSpec] = &[
 const SUPPORTED_ARCH_VALUES: &str = "aarch64, x86_64, riscv64, riscv32, loongarch64";
 const SUPPORTED_TARGET_VALUES: &str = "x86_64-unknown-none, aarch64-unknown-none-softfloat, \
                                        riscv64gc-unknown-none-elf, riscv32imac-unknown-none-elf, \
+                                       riscv32imafc-unknown-none-elf, \
                                        loongarch64-unknown-none-softfloat";
 const SUPPORTED_MMU_ARCH_VALUES: &str = "aarch64, x86_64, riscv64, loongarch64";
 const SUPPORTED_MMU_TARGET_VALUES: &str = "x86_64-unknown-none, aarch64-unknown-none-softfloat, \
@@ -159,7 +166,10 @@ pub(crate) fn supported_arches() -> Vec<&'static str> {
 }
 
 pub(crate) fn supported_targets() -> Vec<&'static str> {
-    ARCH_SPECS.iter().map(|spec| spec.target).collect()
+    ARCH_SPECS
+        .iter()
+        .flat_map(|spec| core::iter::once(spec.target).chain(spec.extra_targets.iter().copied()))
+        .collect()
 }
 
 pub(crate) fn axvisor_supported_arches() -> Vec<&'static str> {
@@ -183,7 +193,9 @@ pub(crate) fn arch_spec(arch: &str) -> Option<&'static ArchSpec> {
 }
 
 pub(crate) fn arch_spec_for_target(target: &str) -> Option<&'static ArchSpec> {
-    ARCH_SPECS.iter().find(|spec| spec.target == target)
+    ARCH_SPECS
+        .iter()
+        .find(|spec| spec.target == target || spec.extra_targets.contains(&target))
 }
 
 pub(crate) fn starry_target_for_arch_checked(arch: &str) -> anyhow::Result<&'static str> {

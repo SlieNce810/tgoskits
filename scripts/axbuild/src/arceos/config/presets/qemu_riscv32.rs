@@ -12,7 +12,7 @@ pub(super) static QEMU_RISCV32: ArceosPreset = ArceosPreset {
             runtime: RuntimeOptions {
                 task_stack_size: Some(16 * 1024),
                 thread_capacity: Some(32),
-                kernel_thread_stack_size: Some(8 * 1024),
+                kernel_thread_stack_size: Some(16 * 1024),
                 ..CommonDefaults::DEFAULT.runtime
             },
         },

@@ -224,6 +224,14 @@ fn handle_trap(tf: &mut KernelTrapFrame<'_>) {
             );
         }
     }
+
+    // Preserve the current hardware `mstatus.FS` across trap return after any
+    // preemptive context switch inside an IRQ handler.
+    #[cfg(feature = "fp-simd")]
+    tf.raw
+        .0
+        .mstatus
+        .set_fs(riscv::register::mstatus::read().fs());
 }
 
 #[cfg(target_arch = "riscv64")]

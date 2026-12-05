@@ -19,6 +19,22 @@ pub use riscv::register::mstatus::{self, FS, Mstatus};
 #[cfg(target_arch = "riscv64")]
 pub use riscv::register::sstatus::{self, FS, Sstatus};
 
+/// Enables the RV32F hardware floating-point unit in `mstatus.FS` (`Initial`).
+#[cfg(all(target_arch = "riscv32", feature = "fp-simd"))]
+#[inline]
+pub fn enable_fp() {
+    // SAFETY: Setting `mstatus.FS` to `Initial` only affects the current hart
+    // during early CPU initialization with interrupts masked.
+    unsafe {
+        mstatus::set_fs(FS::Initial);
+        core::arch::asm!(
+            ".attribute arch, \"rv32imafc\"",
+            "fscsr x0, x0",
+            options(nomem, nostack)
+        );
+    }
+}
+
 #[cfg(kernel_tls)]
 pub use super::super::current::asm::{read_thread_pointer, write_thread_pointer};
 pub use super::{

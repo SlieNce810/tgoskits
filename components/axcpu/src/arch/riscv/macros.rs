@@ -50,13 +50,33 @@ macro_rules! __asm_xlen_macros {
         .macro TRAP_RETURN
             mret
         .endm
-        // Preserve mcause (including CLIC mpil/mpp/mpie) and mtval on RV32.
-        // Clobbers only t1 so t2 (saved mstatus) remains intact.
+        // Preserve mcause (including CLIC mpil/mpp/mpie) and mtval on RV32,
+        // then drop CLIC active interrupt level (mintstatus.mil) to 0 while
+        // keeping mstatus.MIE = 0 and preserving mstatus.FS. Setting
+        // mcause.Interrupt = 1 (0xb000_0000 = Interrupt|MPP=M|MPIE=0|MPIL=0)
+        // is required on CLIC because `mret` only copies mcause.mpil into
+        // mintstatus.mil when mcause.Interrupt is set. ArceOS may switch tasks
+        // via `ret` inside riscv_trap_handler, so leaving mintstatus.mil
+        // raised across context_switch_raw would mask CLIC interrupts on this
+        // hart until an `mret` runs. Clobbers only t1/t3 so t0 (scratch in
+        // trap_tls.S) and t2 (saved mstatus) stay intact.
         .macro TRAP_SAVE_EXTRA_CSRS
             csrr t1, mcause
             STR  t1, sp, 34
             csrr t1, mtval
             STR  t1, sp, 35
+            csrr t1, mstatus
+            li   t3, ~0x88
+            and  t1, t1, t3
+            li   t3, 0x1800
+            or   t1, t1, t3
+            csrw mstatus, t1
+            li   t3, 0xb0000000
+            csrw mcause, t3
+            lla  t1, 99f
+            csrw mepc, t1
+            mret
+        99:
         .endm
         // Restore mcause before mepc/mstatus so CLIC mret restores mpil cleanly.
         .macro TRAP_RESTORE_EXTRA_CSRS
@@ -229,6 +249,101 @@ macro_rules! include_fp_asm_macros {
                 fmv.d.x f29, x0
                 fmv.d.x f30, x0
                 fmv.d.x f31, x0
+            .endm
+
+            .endif"#
+        )
+    };
+}
+
+#[cfg(all(target_arch = "riscv32", feature = "fp-simd"))]
+macro_rules! include_fp_asm_macros {
+    () => {
+        concat!(
+            __asm_macros!(),
+            r#"
+            .ifndef FP_MACROS_FLAG
+            .equ FP_MACROS_FLAG, 1
+
+            .macro PUSH_POP_FLOAT_REGS, op, base
+                .attribute arch, "rv32imafc"
+                \op f0, 0 * 4(\base)
+                \op f1, 1 * 4(\base)
+                \op f2, 2 * 4(\base)
+                \op f3, 3 * 4(\base)
+                \op f4, 4 * 4(\base)
+                \op f5, 5 * 4(\base)
+                \op f6, 6 * 4(\base)
+                \op f7, 7 * 4(\base)
+                \op f8, 8 * 4(\base)
+                \op f9, 9 * 4(\base)
+                \op f10, 10 * 4(\base)
+                \op f11, 11 * 4(\base)
+                \op f12, 12 * 4(\base)
+                \op f13, 13 * 4(\base)
+                \op f14, 14 * 4(\base)
+                \op f15, 15 * 4(\base)
+                \op f16, 16 * 4(\base)
+                \op f17, 17 * 4(\base)
+                \op f18, 18 * 4(\base)
+                \op f19, 19 * 4(\base)
+                \op f20, 20 * 4(\base)
+                \op f21, 21 * 4(\base)
+                \op f22, 22 * 4(\base)
+                \op f23, 23 * 4(\base)
+                \op f24, 24 * 4(\base)
+                \op f25, 25 * 4(\base)
+                \op f26, 26 * 4(\base)
+                \op f27, 27 * 4(\base)
+                \op f28, 28 * 4(\base)
+                \op f29, 29 * 4(\base)
+                \op f30, 30 * 4(\base)
+                \op f31, 31 * 4(\base)
+            .endm
+
+            .macro PUSH_FLOAT_REGS, base
+                PUSH_POP_FLOAT_REGS fsw, \base
+            .endm
+
+            .macro POP_FLOAT_REGS, base
+                PUSH_POP_FLOAT_REGS flw, \base
+            .endm
+
+            .macro CLEAR_FLOAT_REGS
+                .attribute arch, "rv32imafc"
+                fmv.w.x f0, x0
+                fmv.w.x f1, x0
+                fmv.w.x f2, x0
+                fmv.w.x f3, x0
+                fmv.w.x f4, x0
+                fmv.w.x f5, x0
+                fmv.w.x f6, x0
+                fmv.w.x f7, x0
+                fmv.w.x f8, x0
+                fmv.w.x f9, x0
+                fmv.w.x f10, x0
+                fmv.w.x f11, x0
+                fmv.w.x f12, x0
+                fmv.w.x f13, x0
+                fmv.w.x f14, x0
+                fmv.w.x f15, x0
+                fmv.w.x f16, x0
+                fmv.w.x f17, x0
+                fmv.w.x f18, x0
+                fmv.w.x f19, x0
+                fmv.w.x f20, x0
+                fmv.w.x f21, x0
+                fmv.w.x f22, x0
+                fmv.w.x f23, x0
+                fmv.w.x f24, x0
+                fmv.w.x f25, x0
+                fmv.w.x f26, x0
+                fmv.w.x f27, x0
+                fmv.w.x f28, x0
+                fmv.w.x f29, x0
+                fmv.w.x f30, x0
+                fmv.w.x f31, x0
+                fscsr x0, x0
             .endm
 
             .endif"#
