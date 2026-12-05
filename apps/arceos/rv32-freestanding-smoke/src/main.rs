@@ -51,7 +51,69 @@ fn main() {
     assert_eq!(current_policy().expect("failed to re-read RT policy"), rr);
     set_current_policy(original_policy).expect("failed to restore original scheduling policy");
 
+    #[cfg(feature = "smp")]
+    run_smp_smoke();
+
     println!("allocator=TLSF");
     println!("RV32_TLSF_SMOKE_OK");
     ax_std::process::exit(0);
+}
+
+#[cfg(feature = "smp")]
+fn run_smp_smoke() {
+    use core::sync::atomic::AtomicU32;
+
+    use ax_std::sync::Mutex;
+
+    const THREADS: usize = 4;
+    const ITERS: u64 = 250;
+
+    let shared_atomic = Arc::new(AtomicU64::new(0xffff_ffe0));
+    let shared_mutex = Arc::new(Mutex::new(0u32));
+    let seen_harts = Arc::new(AtomicU32::new(0));
+    let mut handles = Vec::with_capacity(THREADS);
+
+    for _ in 0..THREADS {
+        let a = Arc::clone(&shared_atomic);
+        let m = Arc::clone(&shared_mutex);
+        let h = Arc::clone(&seen_harts);
+        handles.push(thread::spawn(move || {
+            for step in 0..ITERS {
+                #[cfg(target_arch = "riscv32")]
+                {
+                    let hart: usize;
+                    // SAFETY: Running in M-mode on RV32; reading `mhartid` is side-effect free.
+                    unsafe {
+                        core::arch::asm!("csrr {}, mhartid", out(reg) hart, options(nomem, nostack))
+                    };
+                    h.fetch_or(1u32 << (hart & 31), Ordering::Relaxed);
+                }
+                a.fetch_add(1, Ordering::AcqRel);
+                {
+                    let mut guard = m.lock();
+                    *guard += 1;
+                }
+                if step % 50 == 0 {
+                    thread::sleep(Duration::from_millis(2));
+                } else {
+                    thread::yield_now();
+                }
+            }
+        }));
+    }
+
+    for handle in handles {
+        handle.join().expect("SMP worker thread panicked");
+    }
+
+    let expected_atomic = 0xffff_ffe0u64 + (THREADS as u64) * ITERS;
+    assert_eq!(shared_atomic.load(Ordering::Acquire), expected_atomic);
+    assert_eq!(*shared_mutex.lock(), (THREADS as u32) * (ITERS as u32));
+    let mask = seen_harts.load(Ordering::Acquire);
+    println!("RV32_SMP_HARTS_MASK={mask:#x}");
+    assert_eq!(
+        mask, 0x3,
+        "expected SMP workers to execute on both HP Core 0 and HP Core 1"
+    );
+    println!("RV32_SMP_SMOKE_OK");
 }

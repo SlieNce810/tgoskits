@@ -111,6 +111,8 @@ SECTIONS {
         __percpu_base = .;
         . += SIZEOF(.percpu.template);
         . = ALIGN(4096);
+        __percpu_stride_end = .;
+        . += (__percpu_stride_end - __percpu_base);
         __percpu_end = .;
     } > SRAM
 
@@ -122,8 +124,11 @@ SECTIONS {
 
     .stack (NOLOAD) : ALIGN(16) {
         __stack_bottom = .;
-        . += 32768;
+        . += 24576;
         __stack_top = .;
+        __stack_cpu1_bottom = .;
+        . += 24576;
+        __stack_cpu1_top = .;
     } > SRAM
 
     . = ALIGN(4096);

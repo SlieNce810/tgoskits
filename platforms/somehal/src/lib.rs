@@ -10,7 +10,7 @@ core::cfg_select! {
         pub mod arch;
 
         #[cfg(feature = "esp-idf")]
-        pub use arch::{console, post_paging, timer};
+        pub use arch::{console, post_paging, smp, timer};
     }
     _ => {
         #[macro_use]

@@ -7,6 +7,7 @@ use someboot as _;
 
 pub mod console;
 mod mem;
+pub mod smp;
 pub mod timer;
 
 pub use esp32p4_peripherals::MMIO_RANGES;

@@ -4,11 +4,14 @@
 //! jumping to the application image. Accessing UART0 registers directly avoids
 //! silicon-revision-specific ROM function addresses.
 
-use crate::{Peripherals, regs};
+use crate::{Peripherals, lock::IrqSpinLock, regs};
+
+static UART_TX_LOCK: IrqSpinLock = IrqSpinLock::new();
 
 impl Peripherals {
-    /// Writes bytes to UART0, spinning only while the hardware TX FIFO is near full.
+    /// Writes bytes to UART0, serialized across cores and local interrupts.
     pub fn console_write_bytes(&self, bytes: &[u8]) {
+        let _guard = UART_TX_LOCK.lock();
         let uart = self.window(regs::UART0_BASE, regs::UART0_SIZE);
         for &byte in bytes {
             while ((uart.read::<u32>(regs::UART_STATUS_OFFSET) >> regs::UART_TXFIFO_CNT_SHIFT)

@@ -1,29 +1,50 @@
 use ax_plat::irq::*;
-use somehal::timer::{self, VECTOR};
+use somehal::{
+    smp::{self, IPI_VECTOR},
+    timer::{self, VECTOR},
+};
 
-use super::Machine;
+use super::{MAX_CPUS, Machine};
 
 const TIMER: IrqId = IrqId::new(IrqDomainId(0), HwIrq(VECTOR as u32));
+const IPI: IrqId = IrqId::new(IrqDomainId(0), HwIrq(IPI_VECTOR as u32));
 const RISCV_CLIC_EXCCODE_MASK: usize = 0xfff;
 
 #[ax_plat::impl_plat_interface]
 impl ax_plat::irq::IrqIf for Machine {
     fn prepare(_vector: TrapVector) {}
 
-    fn init_boot_irqs(_cpu_id: usize) -> Result<(), IrqError> {
+    fn init_boot_irqs(cpu_id: usize) -> Result<(), IrqError> {
+        if cpu_id >= MAX_CPUS {
+            return Err(IrqError::InvalidCpu);
+        }
+        smp::init_local_ipi(cpu_id);
+        Ok(())
+    }
+
+    #[cfg(feature = "smp")]
+    fn init_secondary_boot_irqs(cpu_id: usize) -> Result<(), IrqError> {
+        if cpu_id == 0 || cpu_id >= MAX_CPUS {
+            return Err(IrqError::InvalidCpu);
+        }
+        smp::init_local_ipi(cpu_id);
         Ok(())
     }
 
     fn set_enable(irq: IrqId, enabled: bool) -> Result<(), IrqError> {
-        if irq != TIMER {
-            return Err(IrqError::InvalidIrq);
+        if irq == TIMER {
+            timer::set_irq_enabled(enabled);
+            return Ok(());
         }
-        timer::set_irq_enabled(enabled);
-        Ok(())
+        if irq == IPI {
+            smp::set_ipi_enabled(enabled);
+            return Ok(());
+        }
+        Err(IrqError::InvalidIrq)
     }
 
     fn set_trigger(irq: IrqId, trigger: IrqTrigger) -> Result<(), IrqError> {
-        if irq == TIMER && trigger == IrqTrigger::Level {
+        if (irq == TIMER || irq == IPI) && trigger == IrqTrigger::Level {
             Ok(())
         } else {
             Err(IrqError::Unsupported)
@@ -31,10 +52,13 @@ impl ax_plat::irq::IrqIf for Machine {
     }
 
     fn set_affinity(irq: IrqId, affinity: IrqAffinity) -> Result<(), IrqError> {
-        if irq == TIMER && matches!(affinity, IrqAffinity::Any | IrqAffinity::Fixed(CpuId(0))) {
-            Ok(())
-        } else {
-            Err(IrqError::Unsupported)
+        if irq != TIMER && irq != IPI {
+            return Err(IrqError::Unsupported);
+        }
+        match affinity {
+            IrqAffinity::Any => Ok(()),
+            IrqAffinity::Fixed(CpuId(cpu)) if cpu < MAX_CPUS => Ok(()),
+            IrqAffinity::Fixed(_) => Err(IrqError::Unsupported),
         }
     }
 
@@ -44,25 +68,51 @@ impl ax_plat::irq::IrqIf for Machine {
             timer::handle_checkpoint();
             return Some(IrqId::new(IrqDomainId(0), HwIrq(line as u32)));
         }
-        if line != VECTOR {
-            return None;
+        let cpu = CpuId(smp::current_core_id());
+        if line == IPI_VECTOR {
+            dispatch_ipi_irq_on(IPI, cpu, origin, || smp::clear_ipi(cpu.0));
+            return Some(IPI);
         }
-        ax_plat::irq::dispatch_irq(TIMER, origin);
-        Some(TIMER)
+        if line == VECTOR {
+            dispatch_irq_on(TIMER, cpu, origin);
+            return Some(TIMER);
+        }
+        None
     }
 
-    fn send_ipi(_irq_num: IrqId, _target: IpiTarget) -> Result<(), IrqError> {
-        Err(IrqError::Unsupported)
+    fn send_ipi(irq_num: IrqId, target: IpiTarget) -> Result<(), IrqError> {
+        if irq_num != IPI {
+            return Err(IrqError::InvalidIrq);
+        }
+        let dest = match target {
+            IpiTarget::Current => smp::current_core_id(),
+            IpiTarget::Cpu(cpu) => {
+                if cpu.0 >= MAX_CPUS {
+                    return Err(IrqError::InvalidCpu);
+                }
+                if !ax_plat::irq::is_cpu_online(cpu.0) {
+                    return Err(IrqError::CpuOffline);
+                }
+                cpu.0
+            }
+        };
+        smp::send_ipi(dest);
+        Ok(())
     }
 
     fn ipi_irq() -> IrqId {
-        IrqId::new(IrqDomainId(0), HwIrq(3))
+        IPI
     }
 
     fn resolve_source(source: IrqSource) -> Result<IrqId, IrqError> {
         match source {
-            IrqSource::ControllerLine { domain, hwirq } if IrqId::new(domain, hwirq) == TIMER => {
-                Ok(TIMER)
+            IrqSource::ControllerLine { domain, hwirq } => {
+                let id = IrqId::new(domain, hwirq);
+                if id == TIMER || id == IPI {
+                    Ok(id)
+                } else {
+                    Err(IrqError::NotFound)
+                }
             }
             _ => Err(IrqError::NotFound),
         }
@@ -71,6 +121,8 @@ impl ax_plat::irq::IrqIf for Machine {
     fn resolve_percpu(hwirq: HwIrq) -> Result<IrqId, IrqError> {
         if hwirq == TIMER.hwirq {
             Ok(TIMER)
+        } else if hwirq == IPI.hwirq {
+            Ok(IPI)
         } else {
             Err(IrqError::NotFound)
         }
