@@ -71,7 +71,10 @@ fn resolve_cargo_config_with_defaults(
             include_default_features,
             request.runtime,
         )?;
-        if static_rv32 {
+        if static_rv32
+            && !cargo.env.contains_key("AX_BOARD")
+            && !cargo.features.iter().any(|f| f.contains("esp-idf"))
+        {
             cargo
                 .env
                 .entry("AX_PLATFORM_CRATE".to_string())

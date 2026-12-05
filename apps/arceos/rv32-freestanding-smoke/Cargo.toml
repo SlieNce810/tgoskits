@@ -6,12 +6,12 @@ publish = false
 
 [features]
 default = []
+qemu-virt = ["ax-std/axplat-riscv32-qemu-virt"]
+esp32p4 = ["ax-std/esp-idf"]
 
 [dependencies]
 ax-std = { workspace = true, default-features = false, features = [
     "freestanding",
     "tlsf",
-    "axplat-riscv32-qemu-virt",
 ] }
 kernutil.workspace = true
-

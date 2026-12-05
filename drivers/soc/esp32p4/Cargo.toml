@@ -1,0 +1,19 @@
+[package]
+name = "esp32p4-peripherals"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+categories.workspace = true
+keywords.workspace = true
+description = "ESP32-P4 HP-core peripherals for machine-mode boot under an ESP-IDF loader."
+
+[dependencies]
+mmio-api.workspace = true
+
+[target.'cfg(target_arch = "riscv32")'.dependencies]
+riscv.workspace = true
+
+[[package.metadata.clippy.configurations]]
+name = "rv32"
+target = "riscv32imac-unknown-none-elf"

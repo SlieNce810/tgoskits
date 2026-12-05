@@ -168,7 +168,7 @@ pub fn load_build_env() -> Result<RuntimeValues, ConfigError> {
     resolve_runtime(None, RuntimeOptions::default(), &RuntimeEnv::capture()?)
 }
 
-fn capture(field: &'static str) -> Result<Option<String>, ConfigError> {
+pub(crate) fn capture(field: &'static str) -> Result<Option<String>, ConfigError> {
     match env::var(field) {
         Ok(value) => Ok(Some(value)),
         Err(env::VarError::NotPresent) => Ok(None),

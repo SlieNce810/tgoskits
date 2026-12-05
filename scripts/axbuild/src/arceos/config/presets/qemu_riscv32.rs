@@ -17,6 +17,7 @@ pub(super) static QEMU_RISCV32: ArceosPreset = ArceosPreset {
             },
         },
     )
+    .with_feature_sets(&[&["qemu-virt"]])
     .with_env(&[("AX_PLATFORM_CRATE", "axplat_riscv32_qemu_virt")]),
     package: "rv32-freestanding-smoke",
     to_bin: true,
