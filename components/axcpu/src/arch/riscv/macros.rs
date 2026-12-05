@@ -1,4 +1,61 @@
-macro_rules! __asm_macros {
+#[cfg(target_arch = "riscv32")]
+macro_rules! __asm_xlen_macros {
+    () => {
+        r#"
+        .ifndef XLENB
+        .equ XLENB, 4
+
+        .macro LDR rd, rs, off
+            lw \rd, \off*XLENB(\rs)
+        .endm
+        .macro STR rs2, rs1, off
+            sw \rs2, \off*XLENB(\rs1)
+        .endm
+        .macro LDR_BYTE rd, rs, off
+            lw \rd, \off(\rs)
+        .endm
+        .macro STR_BYTE rs2, rs1, off
+            sw \rs2, \off(\rs1)
+        .endm
+
+        .macro TRAP_CSRRW_SCRATCH rd, rs
+            csrrw \rd, mscratch, \rs
+        .endm
+        .macro TRAP_CSRR_SCRATCH rd
+            csrr \rd, mscratch
+        .endm
+        .macro TRAP_CSRW_SCRATCH rs
+            csrw mscratch, \rs
+        .endm
+        .macro TRAP_CSRR_EPC rd
+            csrr \rd, mepc
+        .endm
+        .macro TRAP_CSRW_EPC rs
+            csrw mepc, \rs
+        .endm
+        .macro TRAP_CSRR_STATUS rd
+            csrr \rd, mstatus
+        .endm
+        .macro TRAP_CSRW_STATUS rs
+            csrw mstatus, \rs
+        .endm
+        // Branch when mstatus.MPP (bits 12:11) != 0b11 (Machine mode).
+        // Clobbers only `scratch_reg`.
+        .macro TRAP_BRANCH_IF_NOT_KERNEL status_reg, scratch_reg, target
+            srli \scratch_reg, \status_reg, 11
+            andi \scratch_reg, \scratch_reg, 3
+            addi \scratch_reg, \scratch_reg, -3
+            bnez \scratch_reg, \target
+        .endm
+        .macro TRAP_RETURN
+            mret
+        .endm
+        "#
+    };
+}
+
+#[cfg(target_arch = "riscv64")]
+macro_rules! __asm_xlen_macros {
     () => {
         r#"
         .ifndef XLENB
@@ -10,7 +67,52 @@ macro_rules! __asm_macros {
         .macro STR rs2, rs1, off
             sd \rs2, \off*XLENB(\rs1)
         .endm
+        .macro LDR_BYTE rd, rs, off
+            ld \rd, \off(\rs)
+        .endm
+        .macro STR_BYTE rs2, rs1, off
+            sd \rs2, \off(\rs1)
+        .endm
 
+        .macro TRAP_CSRRW_SCRATCH rd, rs
+            csrrw \rd, sscratch, \rs
+        .endm
+        .macro TRAP_CSRR_SCRATCH rd
+            csrr \rd, sscratch
+        .endm
+        .macro TRAP_CSRW_SCRATCH rs
+            csrw sscratch, \rs
+        .endm
+        .macro TRAP_CSRR_EPC rd
+            csrr \rd, sepc
+        .endm
+        .macro TRAP_CSRW_EPC rs
+            csrw sepc, \rs
+        .endm
+        .macro TRAP_CSRR_STATUS rd
+            csrr \rd, sstatus
+        .endm
+        .macro TRAP_CSRW_STATUS rs
+            csrw sstatus, \rs
+        .endm
+        // Branch when sstatus.SPP (bit 8) == 0 (User mode).
+        // Clobbers only `scratch_reg`.
+        .macro TRAP_BRANCH_IF_NOT_KERNEL status_reg, scratch_reg, target
+            andi \scratch_reg, \status_reg, 1 << 8
+            beqz \scratch_reg, \target
+        .endm
+        .macro TRAP_RETURN
+            sret
+        .endm
+        "#
+    };
+}
+
+macro_rules! __asm_macros {
+    () => {
+        concat!(
+            __asm_xlen_macros!(),
+            r#"
         .macro _asm_extable, from, to
             .pushsection __ex_table, "a"
             .balign 4
@@ -20,10 +122,11 @@ macro_rules! __asm_macros {
         .endm
 
         .endif"#
+        )
     };
 }
 
-#[cfg(feature = "fp-simd")]
+#[cfg(all(target_arch = "riscv64", feature = "fp-simd"))]
 macro_rules! include_fp_asm_macros {
     () => {
         concat!(
@@ -82,7 +185,6 @@ macro_rules! include_fp_asm_macros {
                 fmv.d.x f2, x0
                 fmv.d.x f3, x0
                 fmv.d.x f4, x0
-                fmv.d.x f5, x0
                 fmv.d.x f5, x0
                 fmv.d.x f6, x0
                 fmv.d.x f7, x0

@@ -42,10 +42,11 @@ impl System {
     ) -> Result<Vec<Result<(), OnProbeError>>, ProbeError> {
         let mut out = Vec::new();
         for probe in register.probe_kinds {
-            let ProbeKind::Static { on_probe } = probe else {
-                continue;
-            };
-            out.push(self.probe_one(register, *on_probe));
+            match probe {
+                ProbeKind::Static { on_probe } => out.push(self.probe_one(register, *on_probe)),
+                #[cfg(any(feature = "fdt", feature = "acpi", feature = "pci"))]
+                _ => {}
+            }
         }
 
         Ok(out)

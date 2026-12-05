@@ -24,7 +24,7 @@ const-str = "1.0"
 ax-plat-macros = { workspace = true }
 ax-sync = { workspace = true }
 ax-percpu.workspace = true
-rdrive.workspace = true
+rdrive = { workspace = true, default-features = false }
 thiserror.workspace = true
 
 [package.metadata.docs.rs]

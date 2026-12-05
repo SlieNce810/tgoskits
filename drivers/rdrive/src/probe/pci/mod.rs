@@ -251,13 +251,16 @@ impl PcieEnumterator {
                     )))
                 })?;
                 if let Some(target) = target {
-                    let provider = crate::fdt_phandle_to_device_id(target.iommu_phandle.into())
-                        .ok_or_else(|| {
-                            ProbeError::from(OnProbeError::other(format!(
-                                "IOMMU phandle {:#x} for PCI endpoint {address} has no provider",
-                                target.iommu_phandle
-                            )))
-                        })?;
+                    #[cfg(feature = "fdt")]
+                    let provider = crate::fdt_phandle_to_device_id(target.iommu_phandle.into());
+                    #[cfg(not(feature = "fdt"))]
+                    let provider = None;
+                    let provider = provider.ok_or_else(|| {
+                        ProbeError::from(OnProbeError::other(format!(
+                            "IOMMU phandle {:#x} for PCI endpoint {address} has no provider",
+                            target.iommu_phandle
+                        )))
+                    })?;
                     Some(PciIommuRoute {
                         provider,
                         stream_id: StreamId(target.stream_id),

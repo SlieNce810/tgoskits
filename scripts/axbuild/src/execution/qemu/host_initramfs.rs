@@ -113,12 +113,13 @@ pub(crate) fn append_target_backtrace_map(
     debug: bool,
     qemu: &mut QemuConfig,
 ) -> anyhow::Result<()> {
-    if target.starts_with("x86_64") && !qemu.uefi {
-        // ostool cannot hand a host initramfs to the direct x86_64 loader.
-        // UEFI cases and the aarch64/riscv64 direct loaders retain the normal
-        // initramfs contract; direct x86_64 cases must use a disk-visible map
-        // or switch to UEFI explicitly.
-        log::debug!("skip target symbol maps for direct x86_64 QEMU; host initramfs requires UEFI");
+    if !supports_direct_backtrace_initramfs(target, qemu) {
+        // ostool cannot hand a host initramfs to the direct x86_64 or riscv32
+        // loader. UEFI cases and the aarch64/riscv64 direct loaders retain the
+        // normal initramfs contract.
+        log::debug!(
+            "skip target symbol maps for direct QEMU on `{target}`; host initramfs unsupported"
+        );
         return Ok(());
     }
     let profile = if debug { "debug" } else { "release" };
@@ -135,11 +136,21 @@ pub(crate) fn append_backtrace_map(
     map: &Path,
     target: &str,
 ) -> anyhow::Result<()> {
-    if target.starts_with("x86_64") && !qemu.uefi {
-        log::debug!("skip target symbol maps for direct x86_64 QEMU; host initramfs requires UEFI");
+    if !supports_direct_backtrace_initramfs(target, qemu) {
+        log::debug!(
+            "skip target symbol maps for direct QEMU on `{target}`; host initramfs unsupported"
+        );
         return Ok(());
     }
     append_backtrace_map_to_initramfs(&mut qemu.boot.initramfs, map)
+}
+
+fn supports_direct_backtrace_initramfs(target: &str, qemu: &QemuConfig) -> bool {
+    let target_name = Path::new(target)
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .unwrap_or(target);
+    !((target_name.starts_with("x86_64") && !qemu.uefi) || target_name.starts_with("riscv32"))
 }
 
 /// Appends an AXBT sidecar to a boot payload that is not represented by QEMU.
@@ -273,6 +284,30 @@ mod tests {
             .unwrap();
         assert_eq!(map_offset % 4, 0);
         assert_eq!(&bytes["gzip-member".len()..map_offset], b"\0");
+    }
+
+    #[test]
+    fn direct_qemu_skips_backtrace_initramfs_for_rv32_and_non_uefi_x86() {
+        let root = tempdir().unwrap();
+        let map = root.path().join("kernel.axbt");
+        fs::write(&map, b"AXBT").unwrap();
+
+        let mut rv32_qemu = QemuConfig::default();
+        append_backtrace_map(&mut rv32_qemu, &map, ax_config::boards::TARGET_RISCV32).unwrap();
+        assert_eq!(rv32_qemu.boot.initramfs, None);
+
+        let mut rv32_json_qemu = QemuConfig::default();
+        append_backtrace_map(
+            &mut rv32_json_qemu,
+            &map,
+            "scripts/targets/bare/riscv32imac-unknown-none-elf.json",
+        )
+        .unwrap();
+        assert_eq!(rv32_json_qemu.boot.initramfs, None);
+
+        let mut rv64_qemu = QemuConfig::default();
+        append_backtrace_map(&mut rv64_qemu, &map, ax_config::boards::TARGET_RISCV64).unwrap();
+        assert!(rv64_qemu.boot.initramfs.is_some());
     }
 }
 

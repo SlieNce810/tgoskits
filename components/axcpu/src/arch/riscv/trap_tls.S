@@ -2,60 +2,59 @@
 .balign 4
 .global trap_vector_base
 trap_vector_base:
-    // UnikernelTls keeps the CPU-area prefix in sscratch and task TLS in tp.
-    // Preserve interrupted temporaries in the CPU-owned runtime anchor before
-    // selecting a stack from sstatus.SPP.
-    csrrw   t0, sscratch, t0
-    sd      t1, %lo(__AX_CPU_AREA_ARCH_STATE_OFFSET + {entry_scratch1_offset})(t0)
-    csrr    t1, sscratch
-    sd      t1, %lo(__AX_CPU_AREA_ARCH_STATE_OFFSET + {entry_scratch0_offset})(t0)
-    csrw    sscratch, t0
+    // UnikernelTls keeps the CPU-area prefix in the scratch CSR (sscratch on
+    // S-mode, mscratch on M-mode) and task TLS in tp. Preserve interrupted
+    // temporaries in the CPU-owned runtime anchor before selecting a stack
+    // from the previous privilege field in sstatus.SPP / mstatus.MPP.
+    TRAP_CSRRW_SCRATCH t0, t0
+    STR_BYTE t1, t0, %lo(__AX_CPU_AREA_ARCH_STATE_OFFSET + {entry_scratch1_offset})
+    TRAP_CSRR_SCRATCH t1
+    STR_BYTE t1, t0, %lo(__AX_CPU_AREA_ARCH_STATE_OFFSET + {entry_scratch0_offset})
+    TRAP_CSRW_SCRATCH t0
 
-    csrr    t1, sstatus
-    andi    t1, t1, 1 << 8
-    beqz    t1, .Ltrap_from_user
+    TRAP_CSRR_STATUS t1
+    TRAP_BRANCH_IF_NOT_KERNEL t1, t1, .Ltrap_from_user
 
     addi    sp, sp, -{trapframe_size}
     STR     zero, sp, 0
     PUSH_GENERAL_REGS
-    ld      t1, %lo(__AX_CPU_AREA_ARCH_STATE_OFFSET + {entry_scratch0_offset})(t0)
+    LDR_BYTE t1, t0, %lo(__AX_CPU_AREA_ARCH_STATE_OFFSET + {entry_scratch0_offset})
     STR     t1, sp, 5
-    ld      t1, %lo(__AX_CPU_AREA_ARCH_STATE_OFFSET + {entry_scratch1_offset})(t0)
+    LDR_BYTE t1, t0, %lo(__AX_CPU_AREA_ARCH_STATE_OFFSET + {entry_scratch1_offset})
     STR     t1, sp, 6
     addi    t1, sp, {trapframe_size}
     STR     t1, sp, 2
     j       .Ltrap_saved
 
 .Ltrap_from_user:
-    ld      t1, %lo(__AX_CPU_AREA_ARCH_STATE_OFFSET + {user_trap_frame_offset})(t0)
+    LDR_BYTE t1, t0, %lo(__AX_CPU_AREA_ARCH_STATE_OFFSET + {user_trap_frame_offset})
     STR     sp, t1, 2
     mv      sp, t1
     PUSH_GENERAL_REGS
-    ld      t1, %lo(__AX_CPU_AREA_ARCH_STATE_OFFSET + {entry_scratch0_offset})(t0)
+    LDR_BYTE t1, t0, %lo(__AX_CPU_AREA_ARCH_STATE_OFFSET + {entry_scratch0_offset})
     STR     t1, sp, 5
-    ld      t1, %lo(__AX_CPU_AREA_ARCH_STATE_OFFSET + {entry_scratch1_offset})(t0)
+    LDR_BYTE t1, t0, %lo(__AX_CPU_AREA_ARCH_STATE_OFFSET + {entry_scratch1_offset})
     STR     t1, sp, 6
 
 .Ltrap_saved:
-    csrr    t1, sepc
-    csrr    t2, sstatus
+    TRAP_CSRR_EPC t1
+    TRAP_CSRR_STATUS t2
     STR     t1, sp, 32
     STR     t2, sp, 33
-    csrw    sscratch, t0
+    TRAP_CSRW_SCRATCH t0
     .option push
     .option norelax
     lla     gp, __global_pointer$
     .option pop
 
-    andi    t2, t2, 1 << 8
-    beqz    t2, .Lexit_user
+    TRAP_BRANCH_IF_NOT_KERNEL t2, t2, .Lexit_user
     mv      a0, sp
     la      ra, .Ltrap_return
     j       riscv_trap_handler
 
 .Lexit_user:
-    csrr    t0, sscratch
-    ld      sp, %lo(__AX_CPU_AREA_ARCH_STATE_OFFSET + {kernel_stack_pointer_offset})(t0)
+    TRAP_CSRR_SCRATCH t0
+    LDR_BYTE sp, t0, %lo(__AX_CPU_AREA_ARCH_STATE_OFFSET + {kernel_stack_pointer_offset})
     LDR     s0, sp, 0
     LDR     s1, sp, 1
     LDR     s2, sp, 2
@@ -92,22 +91,21 @@ enter_user:
     STR     ra, sp, 12
     STR     gp, sp, 13
     STR     tp, sp, 14
-    csrr    t0, sscratch
-    sd      sp, %lo(__AX_CPU_AREA_ARCH_STATE_OFFSET + {kernel_stack_pointer_offset})(t0)
-    sd      a0, %lo(__AX_CPU_AREA_ARCH_STATE_OFFSET + {user_trap_frame_offset})(t0)
+    TRAP_CSRR_SCRATCH t0
+    STR_BYTE sp, t0, %lo(__AX_CPU_AREA_ARCH_STATE_OFFSET + {kernel_stack_pointer_offset})
+    STR_BYTE a0, t0, %lo(__AX_CPU_AREA_ARCH_STATE_OFFSET + {user_trap_frame_offset})
     mv      sp, a0
 
 .Ltrap_return:
     LDR     t0, sp, 32
     LDR     t1, sp, 33
-    csrw    sepc, t0
-    csrw    sstatus, t1
-    andi    t2, t1, 1 << 8
-    beqz    t2, .Lrestore_user_context
+    TRAP_CSRW_EPC t0
+    TRAP_CSRW_STATUS t1
+    TRAP_BRANCH_IF_NOT_KERNEL t1, t2, .Lrestore_user_context
     RESTORE_KERNEL_CONTEXT
     j       .Lrestore_context_done
 .Lrestore_user_context:
     RESTORE_USER_CONTEXT
 .Lrestore_context_done:
     LDR     sp, sp, 2
-    sret
+    TRAP_RETURN

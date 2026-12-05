@@ -11,7 +11,7 @@ license.workspace = true
 copy = ["dep:page-table-generic", "page-table-generic/copy-from"]
 
 [dependencies]
-ax-cpu.workspace = true
+ax-cpu = { workspace = true, features = ["paging"] }
 ax-alloc = { workspace = true }
 ax-hal = { workspace = true, features = ["paging"] }
 ax-sync.workspace = true

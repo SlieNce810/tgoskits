@@ -1,10 +1,8 @@
-use rdrive::{
-    probe::{
-        OnProbeError,
-        acpi::{AcpiId, ProbeAcpi},
-    },
-    register::{ProbeFdt, ProbeKind},
-};
+#[cfg(feature = "acpi")]
+use rdrive::probe::acpi::{AcpiId, ProbeAcpi};
+#[cfg(feature = "fdt")]
+use rdrive::register::ProbeFdt;
+use rdrive::{probe::OnProbeError, register::ProbeKind};
 
 use super::{init_epoch_offset, loongson_decode::toy_to_unix_timestamp};
 
@@ -13,6 +11,7 @@ crate::model_register!(
     level: ProbeLevel::PostKernel,
     priority: ProbePriority::DEFAULT,
     probe_kinds: &[
+        #[cfg(feature = "fdt")]
         ProbeKind::Fdt {
             compatibles: &[
                 "loongson,ls7a-rtc",
@@ -21,6 +20,7 @@ crate::model_register!(
             ],
             on_probe: probe_loongson_fdt
         },
+        #[cfg(feature = "acpi")]
         ProbeKind::Acpi {
             ids: &[AcpiId {
                 hid: "LOON0001",
@@ -31,6 +31,7 @@ crate::model_register!(
     ],
 );
 
+#[cfg(feature = "fdt")]
 fn probe_loongson_fdt(probe: ProbeFdt<'_>) -> Result<(), OnProbeError> {
     let info = probe.info();
     let mmio_base = map_loongson_fdt_reg(info)?;
@@ -38,6 +39,7 @@ fn probe_loongson_fdt(probe: ProbeFdt<'_>) -> Result<(), OnProbeError> {
     init_epoch_offset(info.node.name(), unix_timestamp)
 }
 
+#[cfg(feature = "acpi")]
 fn probe_loongson_acpi(probe: ProbeAcpi<'_>) -> Result<(), OnProbeError> {
     let info = probe.info();
     let range = info.memory_ranges().first().ok_or_else(|| {
@@ -102,6 +104,7 @@ fn read_unix_timestamp(base: *mut u8) -> u64 {
     0
 }
 
+#[cfg(feature = "fdt")]
 fn map_loongson_fdt_reg(
     info: &rdrive::register::FdtInfo<'_>,
 ) -> Result<core::ptr::NonNull<u8>, OnProbeError> {

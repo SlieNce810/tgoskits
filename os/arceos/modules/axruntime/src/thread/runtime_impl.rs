@@ -587,6 +587,7 @@ impl_task_runtime! {
         }
 
         fn flush_tlb_local(_start: usize, _size: usize) {
+            #[cfg(feature = "paging")]
             ax_cpu::mmu::flush_tlb(None);
         }
 

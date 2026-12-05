@@ -153,8 +153,16 @@ impl_trait! {
             }
             #[cfg(not(feature = "paging"))]
             {
-                let _ = (addr, size);
-                Err(KlibError::Unsupported)
+                if size == 0 || addr.as_usize().checked_add(size).is_none() {
+                    return Err(KlibError::InvalidInput);
+                }
+                match ax_hal::mem::prepare_iomap(addr, size, ax_hal::mem::IomapAttrs::DEVICE) {
+                    Ok(ax_hal::mem::IomapDecision::Mapped(virt)) => Ok(virt),
+                    Ok(ax_hal::mem::IomapDecision::UseGeneric(phys)) => {
+                        Ok(ax_hal::mem::phys_to_virt(phys))
+                    }
+                    Err(_) => Err(KlibError::BadAddress),
+                }
             }
         }
 

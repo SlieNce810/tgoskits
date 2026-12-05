@@ -69,6 +69,7 @@ impl<T> Producer<T> {
         Ok(())
     }
 
+    #[cfg(feature = "rdrive")]
     pub(crate) fn write_room(&self) -> usize {
         let head = self.ring.head.load(Ordering::Acquire);
         let tail = self.ring.tail.load(Ordering::Relaxed);

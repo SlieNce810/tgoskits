@@ -20,7 +20,9 @@ impl ExceptionTableEntry {
 }
 
 unsafe extern "C" {
+    #[cfg(not(target_arch = "riscv32"))]
     static _ex_table_start: [ExceptionTableEntry; 0];
+    #[cfg(not(target_arch = "riscv32"))]
     static _ex_table_end: [ExceptionTableEntry; 0];
     static _nofault_ex_table_start: [ExceptionTableEntry; 0];
     static _nofault_ex_table_end: [ExceptionTableEntry; 0];
@@ -69,6 +71,7 @@ impl TrapFrame {
         recovery.is_some()
     }
 
+    #[cfg(not(target_arch = "riscv32"))]
     pub(crate) fn fixup_exception(&mut self) -> bool {
         // SAFETY: these symbols delimit the second section with the same record
         // and mapping contract; lookup preserves the architecture's offset base.

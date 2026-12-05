@@ -21,6 +21,7 @@ pub mod arceos {
     #[doc(no_inline)]
     pub use ax_api::modules;
     /// ArceOS host driver registry and firmware discovery capabilities.
+    #[cfg(feature = "rdrive")]
     #[doc(no_inline)]
     pub use ax_driver as driver;
     /// ArceOS per-CPU storage and CPU-pinning capabilities.

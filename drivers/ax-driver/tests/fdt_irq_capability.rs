@@ -1,4 +1,4 @@
-#![cfg(not(feature = "pci"))]
+#![cfg(all(feature = "fdt", not(feature = "pci")))]
 
 mod common;
 

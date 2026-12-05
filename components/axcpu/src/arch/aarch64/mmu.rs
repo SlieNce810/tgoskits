@@ -12,6 +12,7 @@ pub struct El1;
 #[derive(Clone, Copy, Debug, Default)]
 pub struct El2;
 
+#[cfg(feature = "paging")]
 impl El1 {
     /// Invalidates an EL1 stage-one translation on this CPU, across all ASIDs.
     pub fn flush_tlb(address: Option<crate::VirtAddr>) {
@@ -28,6 +29,7 @@ impl El1 {
     }
 }
 
+#[cfg(feature = "paging")]
 impl El2 {
     /// Invalidates a non-VHE EL2 stage-one translation on this CPU.
     /// This does not invalidate guest stage-two translations.
@@ -45,6 +47,7 @@ impl El2 {
     }
 }
 
+#[cfg(feature = "paging")]
 impl El1 {
     /// Returns the EL1 kernel's TTBR1 base, excluding its ASID field.
     pub fn read_kernel_page_table() -> crate::PhysAddr {
@@ -70,6 +73,7 @@ impl El1 {
     }
 }
 
+#[cfg(feature = "paging")]
 impl El2 {
     /// Returns the non-VHE EL2 kernel's TTBR0 base.
     pub fn read_kernel_page_table() -> crate::PhysAddr {
@@ -95,6 +99,7 @@ impl El2 {
     }
 }
 
+#[cfg(feature = "paging")]
 impl El1 {
     /// Programs the existing four-level, 4-KiB stage-one geometry and MAIR.
     ///
@@ -140,6 +145,7 @@ impl El1 {
     }
 }
 
+#[cfg(feature = "paging")]
 impl El1 {
     /// Returns whether this translation regime's MMU is enabled.
     pub fn is_mmu_enabled() -> bool {
@@ -172,6 +178,7 @@ impl El1 {
     }
 }
 
+#[cfg(feature = "paging")]
 impl El2 {
     /// Programs the existing four-level, 4-KiB stage-one geometry and MAIR.
     ///
@@ -203,6 +210,7 @@ impl El2 {
     }
 }
 
+#[cfg(feature = "paging")]
 impl El2 {
     /// Returns whether this translation regime's MMU is enabled.
     pub fn is_mmu_enabled() -> bool {
@@ -224,6 +232,7 @@ impl El2 {
     }
 }
 
+#[cfg(feature = "paging")]
 impl El1 {
     /// Invalidates stage-one translations throughout the inner-shareable domain.
     pub fn flush_tlb_inner_shareable(address: Option<crate::VirtAddr>) {
@@ -240,6 +249,7 @@ impl El1 {
     }
 }
 
+#[cfg(feature = "paging")]
 impl El2 {
     /// Invalidates stage-one translations throughout the inner-shareable domain.
     pub fn flush_tlb_inner_shareable(address: Option<crate::VirtAddr>) {
@@ -256,6 +266,7 @@ impl El2 {
     }
 }
 
+#[cfg(feature = "paging")]
 fn decode_ttbr(value: u64) -> crate::mmu::HardwareAddressSpace {
     crate::mmu::HardwareAddressSpace::new(
         crate::PhysAddr::from_usize((value & 0x0000_ffff_ffff_f000) as usize),
@@ -263,10 +274,12 @@ fn decode_ttbr(value: u64) -> crate::mmu::HardwareAddressSpace {
     )
 }
 
+#[cfg(feature = "paging")]
 fn encode_ttbr(space: crate::mmu::HardwareAddressSpace) -> u64 {
     space.root().as_usize() as u64 | (u64::from(space.hardware_tag()) << 48)
 }
 
+#[cfg(feature = "paging")]
 impl El1 {
     /// Reads the kernel TTBR1 base and ASID together.
     pub fn read_kernel_address_space() -> crate::mmu::HardwareAddressSpace {

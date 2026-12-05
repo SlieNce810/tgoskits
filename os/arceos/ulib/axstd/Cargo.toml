@@ -19,12 +19,17 @@ name = "ax_std"
 crate-type = ["rlib", "staticlib"]
 
 [features]
-default = ["alloc", "tls", "fd"]
+default = ["alloc", "tls", "fd", "dyn-backend", "dtb", "rdrive"]
 
 # Baseline required by every ArceOS Rust application. Applications enable this
 # through their own `arceos` feature instead of axbuild completing it at runtime.
-arceos = ["paging", "std-compat", "smp"]
+arceos = ["paging", "std-compat", "smp", "dyn-backend", "dtb", "rdrive"]
 freestanding = ["alloc"]
+dyn-backend = ["ax-runtime/dyn-backend"]
+dtb = ["ax-runtime/dtb"]
+tlsf = ["ax-runtime/tlsf"]
+axplat-riscv32-qemu-virt = ["ax-runtime/axplat-riscv32-qemu-virt"]
+rdrive = ["dep:ax-driver", "ax-driver/serial", "ax-runtime/rdrive"]
 efi = ["ax-runtime/efi"]
 efi-handoff = ["ax-runtime/efi-handoff"]
 
@@ -83,6 +88,7 @@ fs = [
     "ax-api/fs",
     "ax-posix-api?/fs",
     "ax-runtime/fs",
+    "rdrive",
     "fd",
 ]
 ext4fs = ["fs", "ax-runtime/ext4fs"]
@@ -93,6 +99,7 @@ net = [
     "ax-api/net",
     "ax-posix-api?/net",
     "ax-runtime/net",
+    "rdrive",
     "ax-driver/virtio-net",
     "fd",
 ]
@@ -110,23 +117,23 @@ fd = [
 ]
 
 # Driver feature forwards used by std-aware apps that depend on `axstd` directly.
-nvme = ["ax-driver/nvme"]
-virtio-net = ["ax-driver/virtio-net"]
-virtio-gpu = ["ax-driver/virtio-gpu"]
-virtio-input = ["ax-driver/virtio-input"]
-virtio-socket = ["ax-driver/virtio-socket"]
+nvme = ["rdrive", "ax-driver/nvme"]
+virtio-net = ["rdrive", "ax-driver/virtio-net"]
+virtio-gpu = ["rdrive", "ax-driver/virtio-gpu"]
+virtio-input = ["rdrive", "ax-driver/virtio-input"]
+virtio-socket = ["rdrive", "ax-driver/virtio-socket"]
 
 # Display
-display = ["ax-api/display", "ax-runtime/display"]
+display = ["rdrive", "ax-api/display", "ax-runtime/display"]
 
 # Input
-input = ["ax-runtime/input"]
+input = ["rdrive", "ax-runtime/input"]
 
 # USB
-usb = ["ax-driver/usb"]
+usb = ["rdrive", "ax-driver/usb"]
 
 # Real Time Clock (RTC) Driver.
-rtc = ["ax-runtime/rtc"]
+rtc = ["rdrive", "ax-runtime/rtc"]
 # Backtrace
 backtrace = ["axbacktrace/alloc"]
 
@@ -134,13 +141,13 @@ backtrace = ["axbacktrace/alloc"]
 ax-api.workspace = true
 ax-alloc.workspace = true
 axbacktrace.workspace = true
-ax-driver.workspace = true
-ax-hal.workspace = true
+ax-driver = { workspace = true, default-features = false, optional = true }
+ax-hal = { workspace = true, default-features = false }
 ax-io.workspace = true
 ax-lazyinit.workspace = true
 ax-percpu.workspace = true
 ax-posix-api = { workspace = true, optional = true }
-ax-runtime.workspace = true
+ax-runtime = { workspace = true, default-features = false }
 libc = { workspace = true, optional = true }
 syscalls = { workspace = true, optional = true }
 thiserror.workspace = true

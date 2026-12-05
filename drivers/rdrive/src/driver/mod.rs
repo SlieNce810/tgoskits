@@ -1,7 +1,10 @@
+#[cfg(feature = "pci")]
 use pcie::PcieController;
 pub use rdif_base::DriverGeneric;
 
-use crate::{Descriptor, error::FdtChildProviderError, probe::fdt::FdtChild};
+use crate::Descriptor;
+#[cfg(feature = "fdt")]
+use crate::{error::FdtChildProviderError, probe::fdt::FdtChild};
 
 pub struct Empty;
 
@@ -46,6 +49,7 @@ impl PlatformDevice {
     ///
     /// Returns a typed error for invalid ownership, an unavailable child, or a
     /// duplicate capability. The registry is unchanged on error.
+    #[cfg(feature = "fdt")]
     pub fn register_fdt_child<T: DriverGeneric>(
         &self,
         child: FdtChild,
@@ -58,6 +62,7 @@ impl PlatformDevice {
     ///
     /// All ownership and duplicate checks run before either capability becomes
     /// visible, so callers can safely retry a failed probe.
+    #[cfg(feature = "fdt")]
     pub fn register_with_fdt_child<P: DriverGeneric, C: DriverGeneric>(
         &self,
         parent_driver: P,
@@ -67,6 +72,7 @@ impl PlatformDevice {
         crate::probe::fdt::commit_parent_and_child(self, parent_driver, child, child_driver)
     }
 
+    #[cfg(feature = "pci")]
     pub fn register_pcie(&self, drv: PcieController) {
         crate::edit(|manager| {
             manager.dev_container.insert(self.descriptor.clone(), drv);

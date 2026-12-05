@@ -11,7 +11,7 @@ acpica-interpreter.workspace = true
 ax-alloc = { workspace = true, features = ["global-allocator"] }
 ax-driver = { workspace = true, features = ["intel-hda", "list-pci-devices"] }
 ax-hal.workspace = true
-ax-std = { workspace = true, optional = true, default-features = false, features = ["alloc", "ipi", "paging"] }
+ax-std = { workspace = true, optional = true, default-features = false, features = ["alloc", "ipi", "paging", "dyn-backend", "dtb", "rdrive"] }
 [package.metadata.docs.rs]
 targets = ["x86_64-unknown-none"]
 features = ["ax-std"]

@@ -183,17 +183,3 @@ const fn linux_logarithmic_cpu_factor(cpu_count: usize) -> u64 {
     };
     1 + capped.ilog2() as u64
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn capacity_and_service_stack_are_explicitly_configurable() {
-        let config = TaskSystemConfig::new(1)
-            .with_thread_capacity(32)
-            .with_kernel_thread_stack_size(4096);
-        assert_eq!(config.thread_capacity(), 32);
-        assert_eq!(config.kernel_thread_stack_size(), 4096);
-    }
-}

@@ -784,7 +784,6 @@ dependencies = [
  "ax-sync",
  "axbacktrace",
  "buddy-slab-allocator",
- "cfg-if",
  "log",
  "rlsf",
  "strum 0.27.2",
@@ -1085,14 +1084,15 @@ dependencies = [
  "ax-sync",
  "axbacktrace",
  "axplat-dyn",
+ "axplat-riscv32-qemu-virt",
  "cfg-if",
  "cpu-local",
  "fdt-parser",
  "heapless",
+ "kernutil",
  "log",
  "page-table-generic",
  "quote",
- "rdrive",
  "thiserror 2.0.21",
 ]
 
@@ -1611,6 +1611,19 @@ dependencies = [
  "someboot",
  "somehal",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "axplat-riscv32-qemu-virt"
+version = "0.1.0"
+dependencies = [
+ "ax-crate-interface",
+ "ax-memory-addr",
+ "ax-percpu",
+ "ax-plat",
+ "cpu-local",
+ "irq-framework",
+ "riscv",
 ]
 
 [[package]]
@@ -6882,6 +6895,7 @@ dependencies = [
  "ax-sync",
  "fdt-edit",
  "fdt-raw",
+ "kernutil",
  "log",
  "mmio-api",
  "paste",
@@ -7407,6 +7421,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a7c1c839d570d835527c9a5e4db7cb2198683a988cb9d7293fc8674e6bd58fc8"
 dependencies = [
  "twox-hash",
+]
+
+[[package]]
+name = "rv32-freestanding-smoke"
+version = "0.1.0"
+dependencies = [
+ "ax-hal",
+ "ax-std",
 ]
 
 [[package]]

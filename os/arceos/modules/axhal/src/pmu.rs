@@ -90,7 +90,7 @@ pub unsafe fn with_current<R>(operation: impl FnOnce(&mut Pmu) -> R) -> Option<R
 }
 
 /// Resolves the supported common-PPI firmware topology before IRQ registration.
-#[cfg(target_arch = "aarch64")]
+#[cfg(all(target_arch = "aarch64", feature = "dtb"))]
 fn discover_pmu_ppi() -> Result<crate::irq::IrqId, crate::irq::IrqError> {
     use crate::irq::{HwIrq, IrqError, IrqTrigger};
     let fdt = crate::dtb::get_fdt().ok_or(IrqError::Unsupported)?;
@@ -192,4 +192,9 @@ fn discover_pmu_ppi() -> Result<crate::irq::IrqId, crate::irq::IrqError> {
     let irq = crate::irq::resolve_percpu_irq(HwIrq(number))?;
     crate::irq::set_trigger(irq, trigger)?;
     Ok(irq)
+}
+
+#[cfg(all(target_arch = "aarch64", not(feature = "dtb")))]
+fn discover_pmu_ppi() -> Result<crate::irq::IrqId, crate::irq::IrqError> {
+    Err(crate::irq::IrqError::Unsupported)
 }

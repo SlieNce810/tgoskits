@@ -45,12 +45,20 @@ pub(super) fn initialize_scheduler_before_platform<E>(
 fn initialize_primary_platform(cpu_id: usize, arg: usize) {
     info!("Initialize platform devices...");
     ax_hal::init_later(cpu_id, arg);
-    if rdrive::is_initialized() {
-        crate::registers::append_linker_registers();
+    #[cfg(feature = "rdrive")]
+    {
+        if rdrive::is_initialized() {
+            crate::registers::append_linker_registers();
+            ax_hal::irq::init_boot_irqs(cpu_id)
+                .unwrap_or_else(|error| panic!("failed to initialize boot IRQs: {error:?}"));
+        } else {
+            warn!("rdrive is not initialized; skip pre-kernel driver probe");
+        }
+    }
+    #[cfg(not(feature = "rdrive"))]
+    {
         ax_hal::irq::init_boot_irqs(cpu_id)
             .unwrap_or_else(|error| panic!("failed to initialize boot IRQs: {error:?}"));
-    } else {
-        warn!("rdrive is not initialized; skip pre-kernel driver probe");
     }
 }
 
@@ -119,10 +127,40 @@ pub fn rust_main(cpu_id: usize, arg: usize) -> ! {
     crate::thread::initialize_early_bootstrap_tls()
         .expect("failed to initialize primary bootstrap TLS");
 
-    let layout = ax_hal::mem::virtual_address_space()
-        .expect("platform virtual-address layout must be supported");
-    let kernel_space_start = layout.kernel().start;
-    let kernel_space_size = layout.kernel().size();
+    #[cfg(feature = "paging")]
+    let (fp_range_start, fp_range_end) = {
+        let layout = ax_hal::mem::virtual_address_space()
+            .expect("platform virtual-address layout must be supported");
+        let kernel_space_start = layout.kernel().start;
+        let kernel_space_size = layout.kernel().size();
+        info!(
+            "kernel aspace: [{:#x?}, {:#x?})",
+            kernel_space_start,
+            kernel_space_start + kernel_space_size,
+        );
+        let start = kernel_space_start.as_usize();
+        (start, start.saturating_add(kernel_space_size))
+    };
+
+    #[cfg(not(feature = "paging"))]
+    let (fp_range_start, fp_range_end) = {
+        let mut min_start = usize::MAX;
+        let mut max_end = 0usize;
+        for region in ax_hal::mem::memory_regions() {
+            if region.flags.contains(ax_hal::mem::MemRegionFlags::DEVICE) || region.size == 0 {
+                continue;
+            }
+            let start = ax_hal::mem::phys_to_virt(region.paddr).as_usize();
+            let end = start.saturating_add(region.size);
+            min_start = min_start.min(start);
+            max_end = max_end.max(end);
+        }
+        if min_start < max_end {
+            (min_start, max_end)
+        } else {
+            (0, 0)
+        }
+    };
 
     {
         use core::ops::Range;
@@ -132,8 +170,6 @@ pub fn rust_main(cpu_id: usize, arg: usize) -> ! {
             safe static _etext: [u8; 0];
         }
 
-        let fp_range_start = kernel_space_start.as_usize();
-        let fp_range_end = fp_range_start.saturating_add(kernel_space_size);
         axbacktrace::init(
             Range {
                 start: _stext.as_ptr() as usize,
@@ -163,12 +199,6 @@ pub fn rust_main(cpu_id: usize, arg: usize) -> ! {
             unsafe { axbacktrace::init_boot_stack_ranges(ranges.into_boxed_slice()) };
         }
     }
-
-    info!(
-        "kernel aspace: [{:#x?}, {:#x?})",
-        kernel_space_start,
-        kernel_space_start + kernel_space_size,
-    );
 
     #[cfg(feature = "paging")]
     {
@@ -212,9 +242,12 @@ pub fn rust_main(cpu_id: usize, arg: usize) -> ! {
     crate::thread::start_deferred_task_work_service()
         .expect("failed to start deferred scheduler task-work service");
 
+    #[cfg(feature = "rdrive")]
     crate::devices::probe_all_devices();
+    #[cfg(feature = "rdrive")]
     crate::serial::init(cpu_id);
     match crate::console::activate_before_smp() {
+        #[cfg(feature = "rdrive")]
         crate::console::ConsoleActivation::Active {
             runtime_index,
             tty_number,
@@ -222,6 +255,7 @@ pub fn rust_main(cpu_id: usize, arg: usize) -> ! {
         crate::console::ConsoleActivation::RawHal(reason) => {
             info!("no runtime console selected; keeping the HAL console: {reason:?}")
         }
+        #[cfg(feature = "rdrive")]
         crate::console::ConsoleActivation::FailedClosed(reason) => {
             warn!("runtime console unavailable; early console failed closed: {reason:?}")
         }
@@ -268,6 +302,7 @@ pub fn rust_main(cpu_id: usize, arg: usize) -> ! {
     #[cfg(all(feature = "smp", feature = "ipi"))]
     crate::fs::online_smp();
 
+    #[cfg(feature = "rdrive")]
     crate::cpufreq::start_from_host_bootargs(ax_hal::boot::bootargs());
 
     crate::ax_app_entry();

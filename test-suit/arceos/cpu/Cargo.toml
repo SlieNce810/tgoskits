@@ -34,7 +34,7 @@ boot-trap = ["paging"]
 ax-alloc.workspace = true
 ax-cpu.workspace = true
 ax-hal.workspace = true
-ax-std = { workspace = true, default-features = false, features = ["alloc"] }
+ax-std = { workspace = true, default-features = false, features = ["alloc", "dyn-backend", "dtb", "rdrive"] }
 ax-mm = { workspace = true, optional = true }
 someboot = { workspace = true, optional = true }
 

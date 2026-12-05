@@ -1,5 +1,6 @@
 use alloc::{
     collections::{BTreeMap, btree_map::Entry, btree_set::BTreeSet},
+    format,
     string::{String, ToString},
     vec::Vec,
 };

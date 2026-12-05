@@ -72,6 +72,8 @@ fn clippy_target_arch(target: &str) -> Option<&'static str> {
         Some("loongarch64")
     } else if target.starts_with("riscv64") {
         Some("riscv64")
+    } else if target.starts_with("riscv32") {
+        Some("riscv32")
     } else if target.starts_with("x86_64-") {
         Some("x86_64")
     } else {

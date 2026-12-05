@@ -11,8 +11,16 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let kernel_tls = std::env::var_os("CARGO_FEATURE_TLS").is_some()
         && std::env::var_os("CARGO_FEATURE_USPACE").is_none();
     println!("cargo::rustc-check-cfg=cfg(kernel_tls)");
+    println!("cargo::rustc-check-cfg=cfg(ax_platform_dyn)");
     if kernel_tls {
         println!("cargo::rustc-cfg=kernel_tls");
+    }
+    let selected_crate =
+        env::var(PLATFORM_CRATE_ENV).unwrap_or_else(|_| DEFAULT_PLATFORM_CRATE.to_string());
+    if std::env::var_os("CARGO_FEATURE_DYN_BACKEND").is_some()
+        && selected_crate == DEFAULT_PLATFORM_CRATE
+    {
+        println!("cargo::rustc-cfg=ax_platform_dyn");
     }
 
     println!("cargo:rerun-if-env-changed={PLATFORM_CRATE_ENV}");

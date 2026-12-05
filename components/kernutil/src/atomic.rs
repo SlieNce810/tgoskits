@@ -1,9 +1,17 @@
 //! Portable 64-bit atomics shared by the scheduler and runtime crates.
+//!
+//! On `riscv32` (and other targets without native 64-bit atomics), the
+//! fallback implementation serializes 64-bit accesses with an internal spin
+//! lock and local interrupt masking. On `riscv32`, interrupt masking toggles
+//! `mstatus.MIE` (bit 3) and therefore carries a strict **M-mode** execution
+//! precondition: callers must never invoke the `riscv32` fallback in S-mode
+//! (accessing `mstatus` traps as an illegal instruction, and `sstatus.SIE` is
+//! not masked).
 
 #[cfg(target_has_atomic = "64")]
 pub use core::sync::atomic::{AtomicI64, AtomicU64};
 
-#[cfg(not(target_has_atomic = "64"))]
+#[cfg(any(not(target_has_atomic = "64"), test))]
 mod fallback {
     #[cfg(target_arch = "riscv32")]
     use core::arch::asm;
@@ -13,6 +21,10 @@ mod fallback {
     };
 
     /// A lock-protected 64-bit integer for targets without native 64-bit atomics.
+    ///
+    /// On `riscv32`, acquiring this lock clears and restores `mstatus.MIE`, so
+    /// operations on this type require M-mode execution and must not be used in
+    /// S-mode.
     #[repr(C)]
     #[derive(Debug)]
     pub struct AtomicU64 {
@@ -189,11 +201,19 @@ mod fallback {
         }
     }
 
+    /// Clears `mstatus.MIE` (bit 3) and returns the prior `mstatus` value.
+    ///
+    /// # Precondition
+    ///
+    /// Must execute in **Machine mode (M-mode)**. Do not call in S-mode, where
+    /// accessing `mstatus` traps as an illegal instruction and `sstatus.SIE` is
+    /// separate.
     #[cfg(target_arch = "riscv32")]
     fn irq_save() -> usize {
         let state: usize;
-        // SAFETY: this only clears the local machine-interrupt-enable bit and
-        // returns the previous mstatus value for the matching restore.
+        // SAFETY: caller upholds the M-mode precondition; this only clears
+        // `mstatus.MIE` (bit 3) and returns the previous `mstatus` value for the
+        // matching `irq_restore`.
         unsafe {
             asm!(
                 "csrrc {state}, mstatus, {mie}",
@@ -205,11 +225,17 @@ mod fallback {
         state
     }
 
+    /// Restores `mstatus.MIE` (bit 3) from a token returned by [`irq_save`].
+    ///
+    /// # Precondition
+    ///
+    /// Must execute on the same hart in **Machine mode (M-mode)**; never call
+    /// in S-mode.
     #[cfg(target_arch = "riscv32")]
     fn irq_restore(state: usize) {
         if state & (1usize << 3) != 0 {
-            // SAFETY: restores only the interrupt-enable bit saved by
-            // `irq_save` on this same CPU.
+            // SAFETY: caller upholds the M-mode precondition; restores only the
+            // `mstatus.MIE` bit saved by `irq_save` on this same CPU.
             unsafe {
                 asm!(
                     "csrs mstatus, {mie}",
@@ -220,6 +246,9 @@ mod fallback {
         }
     }
 
+    // Non-riscv32 builds only compile this module under `cfg(test)` on hosts
+    // (or non-riscv32 targets without 64-bit atomics), where `self.lock` still
+    // serializes concurrent threads without hardware interrupt CSR access.
     #[cfg(not(target_arch = "riscv32"))]
     const fn irq_save() -> usize {
         0
@@ -345,3 +374,177 @@ mod fallback {
 
 #[cfg(not(target_has_atomic = "64"))]
 pub use fallback::{AtomicI64, AtomicU64};
+
+#[cfg(test)]
+mod tests {
+    use core::sync::atomic::Ordering;
+
+    use super::fallback::{AtomicI64, AtomicU64};
+
+    #[test]
+    fn fallback_atomic_u64_crosses_word_boundaries_and_preserves_ops() {
+        let mut atom = AtomicU64::new(0x0000_0000_ffff_ffff);
+        assert_eq!(atom.load(Ordering::Acquire), 0x0000_0000_ffff_ffff);
+
+        // Carry across the 32-bit low/high word boundary and borrow back.
+        assert_eq!(atom.fetch_add(1, Ordering::AcqRel), 0x0000_0000_ffff_ffff);
+        assert_eq!(atom.load(Ordering::Acquire), 0x0000_0001_0000_0000);
+        assert_eq!(atom.fetch_sub(2, Ordering::AcqRel), 0x0000_0001_0000_0000);
+        assert_eq!(atom.load(Ordering::Acquire), 0x0000_0000_ffff_fffe);
+
+        assert_eq!(
+            atom.fetch_or(0x8000_0000_0000_0001, Ordering::AcqRel),
+            0x0000_0000_ffff_fffe
+        );
+        assert_eq!(
+            atom.fetch_and(0x0000_0001_0000_00ff, Ordering::AcqRel),
+            0x8000_0000_ffff_ffff
+        );
+        assert_eq!(atom.load(Ordering::Relaxed), 0x0000_0000_0000_00ff);
+
+        atom.store(0x0000_0002_0000_0000, Ordering::Release);
+        assert_eq!(
+            atom.fetch_max(0x0000_0001_ffff_ffff, Ordering::AcqRel),
+            0x0000_0002_0000_0000
+        );
+        assert_eq!(atom.load(Ordering::Acquire), 0x0000_0002_0000_0000);
+        assert_eq!(
+            atom.fetch_max(0x0000_0003_0000_0001, Ordering::AcqRel),
+            0x0000_0002_0000_0000
+        );
+        assert_eq!(
+            atom.fetch_min(0x0000_0001_ffff_ffff, Ordering::AcqRel),
+            0x0000_0003_0000_0001
+        );
+        assert_eq!(atom.load(Ordering::Acquire), 0x0000_0001_ffff_ffff);
+
+        // Wraparound at u64::MAX <-> 0.
+        assert_eq!(atom.swap(u64::MAX, Ordering::AcqRel), 0x0000_0001_ffff_ffff);
+        assert_eq!(atom.fetch_add(1, Ordering::AcqRel), u64::MAX);
+        assert_eq!(atom.fetch_sub(1, Ordering::AcqRel), 0);
+        assert_eq!(atom.load(Ordering::Acquire), u64::MAX);
+
+        assert_eq!(
+            atom.compare_exchange(0, 1, Ordering::AcqRel, Ordering::Acquire),
+            Err(u64::MAX)
+        );
+        assert_eq!(
+            atom.compare_exchange(
+                u64::MAX,
+                0x0000_0001_0000_0002,
+                Ordering::AcqRel,
+                Ordering::Acquire
+            ),
+            Ok(u64::MAX)
+        );
+        assert_eq!(
+            atom.compare_exchange_weak(0, 1, Ordering::AcqRel, Ordering::Acquire),
+            Err(0x0000_0001_0000_0002)
+        );
+        assert_eq!(
+            atom.compare_exchange_weak(
+                0x0000_0001_0000_0002,
+                0x0000_0002_0000_0003,
+                Ordering::AcqRel,
+                Ordering::Acquire
+            ),
+            Ok(0x0000_0001_0000_0002)
+        );
+
+        assert_eq!(
+            atom.fetch_update(Ordering::AcqRel, Ordering::Acquire, |cur| {
+                Some(cur.wrapping_sub(4))
+            }),
+            Ok(0x0000_0002_0000_0003)
+        );
+        assert_eq!(atom.load(Ordering::Acquire), 0x0000_0001_ffff_ffff);
+        assert_eq!(
+            atom.fetch_update(Ordering::AcqRel, Ordering::Acquire, |_| None),
+            Err(0x0000_0001_ffff_ffff)
+        );
+        assert_eq!(
+            atom.try_update(Ordering::AcqRel, Ordering::Acquire, |cur| Some(cur + 1)),
+            Ok(0x0000_0001_ffff_ffff)
+        );
+        assert_eq!(
+            atom.try_update(Ordering::AcqRel, Ordering::Acquire, |_| None),
+            Err(0x0000_0002_0000_0000)
+        );
+
+        *atom.get_mut() |= 0x0000_0000_0000_0042;
+        assert_eq!(atom.into_inner(), 0x0000_0002_0000_0042);
+    }
+
+    #[test]
+    fn fallback_atomic_i64_handles_signed_extrema_and_word_boundaries() {
+        let mut atom = AtomicI64::new(-2);
+        assert_eq!(atom.load(Ordering::Acquire), -2);
+
+        // Cross -1 <-> 0 and the signed 32-bit boundary.
+        assert_eq!(atom.fetch_add(3, Ordering::AcqRel), -2);
+        assert_eq!(atom.load(Ordering::Acquire), 1);
+        assert_eq!(atom.fetch_sub(i64::from(i32::MAX) + 2, Ordering::AcqRel), 1);
+        assert_eq!(atom.load(Ordering::Acquire), i64::from(i32::MIN));
+
+        // Signed overflow wrap at i64::MIN <-> i64::MAX.
+        atom.store(i64::MIN, Ordering::Release);
+        assert_eq!(atom.fetch_sub(1, Ordering::AcqRel), i64::MIN);
+        assert_eq!(atom.load(Ordering::Acquire), i64::MAX);
+        assert_eq!(atom.fetch_add(1, Ordering::AcqRel), i64::MAX);
+        assert_eq!(atom.load(Ordering::Acquire), i64::MIN);
+
+        assert_eq!(atom.swap(-2, Ordering::AcqRel), i64::MIN);
+        assert_eq!(atom.fetch_max(-5, Ordering::AcqRel), -2);
+        assert_eq!(atom.fetch_min(-5, Ordering::AcqRel), -2);
+        assert_eq!(atom.load(Ordering::Acquire), -5);
+        assert_eq!(atom.fetch_max(1, Ordering::AcqRel), -5);
+        assert_eq!(atom.load(Ordering::Acquire), 1);
+
+        assert_eq!(atom.fetch_or(i64::MIN, Ordering::AcqRel), 1);
+        assert_eq!(atom.load(Ordering::Acquire), i64::MIN | 1);
+        assert_eq!(atom.fetch_and(-2, Ordering::AcqRel), i64::MIN | 1);
+        assert_eq!(atom.load(Ordering::Acquire), i64::MIN);
+
+        assert_eq!(
+            atom.compare_exchange(0, -1, Ordering::AcqRel, Ordering::Acquire),
+            Err(i64::MIN)
+        );
+        assert_eq!(
+            atom.compare_exchange(i64::MIN, -1, Ordering::AcqRel, Ordering::Acquire),
+            Ok(i64::MIN)
+        );
+        assert_eq!(
+            atom.compare_exchange_weak(0, 1, Ordering::AcqRel, Ordering::Acquire),
+            Err(-1)
+        );
+        assert_eq!(
+            atom.compare_exchange_weak(
+                -1,
+                0x0000_0001_0000_0000,
+                Ordering::AcqRel,
+                Ordering::Acquire
+            ),
+            Ok(-1)
+        );
+
+        assert_eq!(
+            atom.fetch_update(Ordering::AcqRel, Ordering::Acquire, |cur| Some(-cur)),
+            Ok(0x0000_0001_0000_0000)
+        );
+        assert_eq!(
+            atom.fetch_update(Ordering::AcqRel, Ordering::Acquire, |_| None),
+            Err(-0x0000_0001_0000_0000)
+        );
+        assert_eq!(
+            atom.try_update(Ordering::AcqRel, Ordering::Acquire, |cur| Some(cur - 1)),
+            Ok(-0x0000_0001_0000_0000)
+        );
+        assert_eq!(
+            atom.try_update(Ordering::AcqRel, Ordering::Acquire, |_| None),
+            Err(-0x0000_0001_0000_0001)
+        );
+
+        *atom.get_mut() = -0x1234_5678_9abc_def0;
+        assert_eq!(atom.into_inner(), -0x1234_5678_9abc_def0);
+    }
+}

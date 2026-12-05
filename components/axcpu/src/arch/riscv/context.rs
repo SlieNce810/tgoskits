@@ -5,7 +5,10 @@ use core::mem::{align_of, offset_of, size_of};
 
 #[cfg(feature = "context")]
 use ax_memory_addr::VirtAddr;
-use riscv::register::sstatus::{self, FS};
+#[cfg(target_arch = "riscv32")]
+use riscv::register::mstatus::{self, FS, Mstatus};
+#[cfg(target_arch = "riscv64")]
+use riscv::register::sstatus::{self, FS, Sstatus};
 
 use super::registers::GeneralRegisters;
 #[cfg(feature = "context")]
@@ -33,7 +36,7 @@ impl Default for FpState {
     }
 }
 
-#[cfg(feature = "fp-simd")]
+#[cfg(all(target_arch = "riscv64", feature = "fp-simd"))]
 impl FpState {
     /// Restores the floating-point registers from this FP state
     #[inline]
@@ -95,18 +98,32 @@ impl FpState {
 pub struct TrapFrame {
     /// All general registers.
     pub regs: GeneralRegisters,
+    /// Machine Exception Program Counter.
+    #[cfg(target_arch = "riscv32")]
+    pub mepc: usize,
     /// Supervisor Exception Program Counter.
+    #[cfg(target_arch = "riscv64")]
     pub sepc: usize,
+    /// Machine Status Register.
+    #[cfg(target_arch = "riscv32")]
+    pub mstatus: Mstatus,
     /// Supervisor Status Register.
-    pub sstatus: sstatus::Sstatus,
+    #[cfg(target_arch = "riscv64")]
+    pub sstatus: Sstatus,
 }
 
 impl Default for TrapFrame {
     fn default() -> Self {
         Self {
             regs: GeneralRegisters::default(),
+            #[cfg(target_arch = "riscv32")]
+            mepc: 0,
+            #[cfg(target_arch = "riscv64")]
             sepc: 0,
-            sstatus: sstatus::Sstatus::from_bits(0),
+            #[cfg(target_arch = "riscv32")]
+            mstatus: Mstatus::from_bits(0),
+            #[cfg(target_arch = "riscv64")]
+            sstatus: Sstatus::from_bits(0),
         }
     }
 }
@@ -128,9 +145,26 @@ impl TrapFrame {
 
     /// Returns the privilege domain represented by this register image.
     pub fn origin(&self) -> crate::TrapOrigin {
-        match self.sstatus.spp() {
-            sstatus::SPP::Supervisor => crate::TrapOrigin::Kernel,
-            sstatus::SPP::User => crate::TrapOrigin::User,
+        core::cfg_select! {
+            target_arch = "riscv32" => match self.mstatus.mpp() {
+                mstatus::MPP::Machine => crate::TrapOrigin::Kernel,
+                mstatus::MPP::User | mstatus::MPP::Supervisor => crate::TrapOrigin::User,
+            },
+            target_arch = "riscv64" => match self.sstatus.spp() {
+                sstatus::SPP::Supervisor => crate::TrapOrigin::Kernel,
+                sstatus::SPP::User => crate::TrapOrigin::User,
+            },
+        }
+    }
+
+    pub(crate) fn preserve_privilege_from(&mut self, previous: &Self) {
+        core::cfg_select! {
+            target_arch = "riscv32" => {
+                self.mstatus.set_mpp(previous.mstatus.mpp());
+            }
+            target_arch = "riscv64" => {
+                self.sstatus.set_spp(previous.sstatus.spp());
+            }
         }
     }
 
@@ -149,7 +183,7 @@ impl TrapFrame {
         self.regs.a1
     }
 
-    /// Sets the 1th syscall argument.
+    /// Sets the 1st syscall argument.
     pub const fn set_arg1(&mut self, a1: usize) {
         self.regs.a1 = a1;
     }
@@ -206,12 +240,22 @@ impl TrapFrame {
 
     /// Gets the instruction pointer.
     pub const fn ip(&self) -> usize {
-        self.sepc
+        core::cfg_select! {
+            target_arch = "riscv32" => self.mepc,
+            target_arch = "riscv64" => self.sepc,
+        }
     }
 
     /// Sets the instruction pointer.
     pub const fn set_ip(&mut self, pc: usize) {
-        self.sepc = pc;
+        core::cfg_select! {
+            target_arch = "riscv32" => {
+                self.mepc = pc;
+            }
+            target_arch = "riscv64" => {
+                self.sepc = pc;
+            }
+        }
     }
 
     /// Gets the stack pointer.
@@ -251,7 +295,7 @@ impl TrapFrame {
 
     /// Copies the machine registers needed by a runtime stack unwinder.
     pub fn backtrace_registers(&self) -> crate::trap::BacktraceRegisters {
-        crate::trap::BacktraceRegisters::new(self.regs.s0 as _, self.sepc as _, self.regs.ra as _)
+        crate::trap::BacktraceRegisters::new(self.regs.s0 as _, self.ip() as _, self.regs.ra as _)
     }
 }
 
@@ -337,7 +381,7 @@ impl TaskContext {
 
     /// Completes FP/SIMD work before current-context publication.
     pub fn prepare_switch_to(&mut self, _next_ctx: &Self) {
-        #[cfg(feature = "fp-simd")]
+        #[cfg(all(target_arch = "riscv64", feature = "fp-simd"))]
         {
             self.fp_state.switch_to(&_next_ctx.fp_state);
         }
@@ -357,7 +401,7 @@ impl TaskContext {
     }
 }
 
-#[cfg(feature = "fp-simd")]
+#[cfg(all(target_arch = "riscv64", feature = "fp-simd"))]
 #[unsafe(naked)]
 unsafe extern "C" fn save_fp_registers(fp_state: &mut FpState) {
     naked_asm!(
@@ -370,7 +414,7 @@ unsafe extern "C" fn save_fp_registers(fp_state: &mut FpState) {
     )
 }
 
-#[cfg(feature = "fp-simd")]
+#[cfg(all(target_arch = "riscv64", feature = "fp-simd"))]
 #[unsafe(naked)]
 unsafe extern "C" fn restore_fp_registers(fp_state: &FpState) {
     naked_asm!(
@@ -383,7 +427,7 @@ unsafe extern "C" fn restore_fp_registers(fp_state: &FpState) {
     )
 }
 
-#[cfg(feature = "fp-simd")]
+#[cfg(all(target_arch = "riscv64", feature = "fp-simd"))]
 #[unsafe(naked)]
 unsafe extern "C" fn clear_fp_registers() {
     naked_asm!(
@@ -462,7 +506,7 @@ unsafe extern "C" fn context_switch_raw(_current_task: &mut TaskContext, _next_t
     naked_asm!(
         include_asm_macros!(),
         "
-        // Save old context. CPU-owned sscratch and task-owned tp are not
+        // Save old context. CPU-owned scratch CSR and task-owned tp are not
         // folded into the generic callee-saved register image.
         STR     ra, a0, {ra_index}
         STR     sp, a0, {sp_index}

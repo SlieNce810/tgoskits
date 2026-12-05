@@ -9,6 +9,7 @@ mod local_state;
 pub mod asm;
 pub(crate) mod boot;
 
+#[cfg(feature = "paging")]
 pub(crate) mod paging;
 
 pub(crate) mod trap;
@@ -24,6 +25,7 @@ pub(crate) mod registers;
 pub(crate) mod timer;
 
 // Preserve the native local-invalidation cost threshold.
+#[cfg(feature = "paging")]
 pub(crate) const TLB_RANGE_PAGE_LIMIT: usize = 33;
 
 #[cfg(feature = "virtualization")]

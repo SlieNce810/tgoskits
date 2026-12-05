@@ -6,7 +6,7 @@
 #[macro_use]
 extern crate log;
 
-#[macro_use]
+#[cfg_attr(not(target_arch = "riscv32"), macro_use)]
 extern crate ax_memory_addr;
 
 pub use ax_memory_addr::{MemoryAddr, PhysAddr, VirtAddr};
@@ -23,6 +23,7 @@ pub(crate) use task_local::TaskLocalState;
 
 pub mod capability;
 
+#[cfg(feature = "paging")]
 pub mod paging;
 
 #[cfg(feature = "exception-table")]
@@ -41,6 +42,7 @@ pub mod boot;
 pub mod cache;
 pub mod context;
 pub mod interrupt;
+#[cfg(feature = "paging")]
 pub mod mmu;
 pub mod registers;
 pub mod timer;

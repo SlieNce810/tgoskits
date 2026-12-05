@@ -3,18 +3,21 @@
 use core::arch::asm;
 
 use aarch64_cpu::{asm::barrier, registers::*};
+#[cfg(feature = "paging")]
 use ax_memory_addr::{PhysAddr, VirtAddr};
 
+#[cfg(feature = "paging")]
 use super::asid::configured_tag_capacity;
 #[cfg(kernel_tls)]
 use crate::KernelTlsBase;
-#[cfg(feature = "uspace")]
+#[cfg(all(feature = "paging", feature = "uspace"))]
 use crate::mmu::HardwareAddressSpace;
 
 /// Returns the number of AArch64 ASIDs, including reserved ASID 0.
 ///
 /// The result reflects both the hardware capability and the ASID width selected
 /// by the boot owner in `TCR_EL1.AS`.
+#[cfg(feature = "paging")]
 pub fn address_space_tag_capacity() -> u32 {
     configured_tag_capacity(
         ID_AA64MMFR0_EL1.read(ID_AA64MMFR0_EL1::ASIDBits),
@@ -22,7 +25,7 @@ pub fn address_space_tag_capacity() -> u32 {
     )
 }
 
-#[cfg(feature = "uspace")]
+#[cfg(all(feature = "paging", feature = "uspace"))]
 fn flush_tlb_asid(asid: u16) {
     let operand = u64::from(asid) << 48;
     // SAFETY: the caller runs at EL1. The barriers match Linux's ASID
@@ -44,7 +47,7 @@ fn flush_tlb_asid(asid: u16) {
 ///
 /// The caller must own the current CPU with interrupts disabled and the root
 /// must remain alive for the complete activation lease.
-#[cfg(feature = "uspace")]
+#[cfg(all(feature = "paging", feature = "uspace"))]
 pub unsafe fn install_user_address_space(address_space: HardwareAddressSpace) {
     if address_space.hardware_tag() != 0 {
         let capacity = address_space_tag_capacity();
@@ -117,6 +120,7 @@ pub fn halt() {
 /// Reads the current page table root register for kernel space (`TTBR1_EL1`).
 ///
 /// Returns the physical address of the page table root.
+#[cfg(feature = "paging")]
 #[inline]
 pub fn read_kernel_page_table() -> PhysAddr {
     super::mmu::El1::read_kernel_page_table()
@@ -125,6 +129,7 @@ pub fn read_kernel_page_table() -> PhysAddr {
 /// Reads the current page table root register for user space (`TTBR0_EL1`).
 ///
 /// Returns the physical address of the page table root.
+#[cfg(feature = "paging")]
 #[inline]
 pub fn read_user_page_table() -> PhysAddr {
     const TTBR_BADDR_MASK: u64 = (1 << 48) - 1;
@@ -140,6 +145,7 @@ pub fn read_user_page_table() -> PhysAddr {
 /// # Safety
 ///
 /// This function is unsafe as it changes the virtual memory address space.
+#[cfg(feature = "paging")]
 #[inline]
 pub unsafe fn write_kernel_page_table(root_paddr: PhysAddr) {
     // SAFETY: this forwards the caller's EL1 mapping lifetime and execution contract.
@@ -153,6 +159,7 @@ pub unsafe fn write_kernel_page_table(root_paddr: PhysAddr) {
 /// # Safety
 ///
 /// This function is unsafe as it changes the virtual memory address space.
+#[cfg(feature = "paging")]
 #[inline]
 pub unsafe fn write_user_page_table(root_paddr: PhysAddr) {
     TTBR0_EL1.set(root_paddr.as_usize() as _);
@@ -172,6 +179,7 @@ pub fn synchronize_page_table_writes() {
 ///
 /// If `vaddr` is [`None`], flushes the entire TLB. Otherwise, flushes the TLB
 /// entry that maps the given virtual address.
+#[cfg(feature = "paging")]
 #[inline]
 pub fn flush_tlb(vaddr: Option<VirtAddr>) {
     super::mmu::El1::flush_tlb(vaddr);
@@ -183,6 +191,7 @@ pub fn flush_tlb(vaddr: Option<VirtAddr>) {
 /// caller's flush domain. Translation-fault results are not cached in AArch64
 /// TLBs; only publication and local context synchronization are required here.
 /// Shared tables still need runtime shootdown before revocation or retirement.
+#[cfg(feature = "paging")]
 #[inline]
 pub fn publish_new_mapping() {
     // SAFETY: runtime executes at its configured privileged EL. The store
@@ -199,6 +208,7 @@ pub fn publish_new_mapping() {
 /// AArch64 page-table updates are coherent with the hardware walker. As in
 /// Linux, avoiding an unconditional barrier here keeps the minor-fault fast
 /// path cheap; a rare spurious refault is safe to handle again.
+#[cfg(feature = "paging")]
 #[inline]
 pub fn update_mmu_cache(_vaddr: VirtAddr) {}
 

@@ -1,0 +1,11 @@
+args = [
+  "-machine", "virt",
+  "-bios", "none",
+  "-m", "128M",
+  "-smp", "1",
+  "-nographic",
+  "-serial", "mon:stdio",
+]
+uefi = false
+to_bin = false
+fail_regex = ["(?i)\\bpanic(?:ked)?\\b"]

@@ -33,6 +33,7 @@
 #![cfg_attr(doc, feature(doc_cfg))]
 
 extern crate alloc;
+#[cfg(feature = "rdrive")]
 extern crate ax_driver as _;
 
 #[cfg(feature = "alloc")]

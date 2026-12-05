@@ -47,6 +47,7 @@ members = [
     "components/scope-local",
     "components/timer_list",
     "platforms/ax-plat",
+    "platforms/axplat-riscv32-qemu-virt",
     "platforms/ax-plat-macros",
     "platforms/axplat-dyn",
     "platforms/someboot",
@@ -208,6 +209,7 @@ axhvc = { version = "0.5", path = "virtualization/axhvc" }
 axivc = { version = "0.1", path = "virtualization/axivc" }
 axklib = { version = "0.9", path = "components/axklib" }
 axplat-dyn = { version = "0.10.4", path = "platforms/axplat-dyn", default-features = false }
+axplat-riscv32-qemu-virt = { version = "0.1", path = "platforms/axplat-riscv32-qemu-virt" }
 axpoll = { version = "0.7", path = "components/axpoll" }
 axvirtio-blk = { version = "0.4", path = "virtualization/axvirtio-blk" }
 axvirtio-common = { version = "0.2", path = "virtualization/axvirtio-common" }

@@ -52,7 +52,7 @@ thiserror.workspace = true
 log = "0.4"
 
 [target.'cfg(not(target_os = "uefi"))'.dependencies]
-ax-cpu.workspace = true
+ax-cpu = { workspace = true, features = ["paging"] }
 trait-ffi.workspace = true
 acpi.workspace = true
 anyhow = { workspace = true, default-features = false }

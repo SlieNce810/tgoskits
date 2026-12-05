@@ -4,7 +4,10 @@
 
 use ax_memory_addr::PhysAddr;
 
-use super::paging::{PWCH_VALUE, PWCL_VALUE};
+/// PWCL fields matching the boot four-level 4-KiB page-table geometry.
+const PWCL_VALUE: u32 = 12 | (9 << 5) | (21 << 10) | (9 << 15) | (30 << 20) | (9 << 25);
+/// PWCH fields matching the boot four-level 4-KiB page-table geometry.
+const PWCH_VALUE: u32 = 39 | (9 << 6);
 
 /// Initializes trap handling on the current CPU.
 ///

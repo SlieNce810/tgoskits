@@ -1,3 +1,4 @@
+#[cfg(feature = "paging")]
 mod asid;
 pub(crate) mod context;
 
@@ -6,6 +7,7 @@ pub(crate) mod boot;
 #[cfg(feature = "pmu")]
 pub(crate) mod pmu;
 
+#[cfg(feature = "paging")]
 pub(crate) mod paging;
 
 pub(crate) mod trap;
@@ -22,6 +24,7 @@ pub(crate) mod registers;
 pub(crate) mod timer;
 
 // Preserve the native local-invalidation cost threshold.
+#[cfg(feature = "paging")]
 pub(crate) const TLB_RANGE_PAGE_LIMIT: usize = 32;
 
 #[cfg(feature = "virtualization")]

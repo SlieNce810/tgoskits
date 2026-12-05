@@ -624,6 +624,8 @@ pub(crate) enum BareKernelLinkMode {
     Default,
     /// Produce a position-independent executable with the kernel linker script.
     Pie,
+    /// Produce a statically linked executable with the platform `link.x` script.
+    Static,
 }
 
 impl BareKernelLinkMode {
@@ -647,6 +649,10 @@ impl BareKernelLinkMode {
                 ]);
                 flags
             }
+            Self::Static => vec![
+                "-Clink-args=--gc-sections".to_string(),
+                "-Clink-args=-Tlink.x".to_string(),
+            ],
         }
     }
 }
@@ -1066,7 +1072,7 @@ fn rustflags_cargo_args(target: &str, extra_rustflags: &[String]) -> Vec<String>
     args
 }
 fn bare_target_requires_bin(target: &str) -> bool {
-    target.starts_with("aarch64-") || target.starts_with("riscv64")
+    target.starts_with("aarch64-") || target.starts_with("riscv64") || target.starts_with("riscv32")
 }
 
 /// Resolves features identically for suite planning and real std builds.

@@ -49,6 +49,7 @@ pub mod cache;
 mod cpu_diagnostics;
 #[cfg(target_arch = "x86_64")]
 mod cpu_trap_storage;
+#[cfg(feature = "dtb")]
 pub mod dtb;
 pub mod mem;
 pub mod percpu;
@@ -118,17 +119,19 @@ pub mod context {
     pub use ax_cpu::{
         PhysAddr,
         context::{KernelTlsBase, KernelTrapFrame, TaskContext, UserRegisters},
-        mmu::HardwareAddressSpace,
     };
 
     pub use crate::address_space::{InstalledAddressSpace, InstalledAddressSpaceMode};
 }
 
 pub use ax_cpu as cpu;
+#[cfg(feature = "paging")]
+pub use ax_cpu::mmu::HardwareAddressSpace;
 #[cfg(feature = "smp")]
 pub use ax_plat::init::init_later_secondary;
 pub use ax_plat::{init::init_later, platform::platform_name};
 
+#[cfg(feature = "paging")]
 core::cfg_select! {
     all(target_arch = "aarch64", feature = "hv") => {
         /// Kernel translation regime selected by the platform's EL2 handoff.
@@ -161,6 +164,7 @@ fn init_cpu_traps() {
 /// Initializes the platform and boot argument.
 /// This function should be called as early as possible.
 pub fn init_early(cpu_id: usize, arg: usize) {
+    #[cfg(feature = "dtb")]
     dtb::init(arg);
     init_cpu_traps();
     ax_plat::init::init_early(cpu_id, arg);
