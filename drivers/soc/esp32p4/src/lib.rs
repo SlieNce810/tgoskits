@@ -9,7 +9,10 @@ pub mod clic;
 pub mod console;
 #[cfg(any(target_arch = "riscv32", test))]
 mod counter;
+mod lock;
 pub mod regs;
+#[cfg(target_arch = "riscv32")]
+pub mod smp;
 #[cfg(target_arch = "riscv32")]
 pub mod timer;
 pub mod wdt;

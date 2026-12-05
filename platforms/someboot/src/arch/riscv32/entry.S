@@ -1,10 +1,10 @@
-/* Machine-mode RV32 entry point. The board linker script supplies stack and BSS bounds. */
+/* Machine-mode RV32 entry points for primary (hart 0) and secondary (hart 1) cores. */
 .section .head.text,"ax"
 .global _start
 _start:
     csrci mstatus, 8
     csrr t0, mhartid
-    bnez t0, .Lpark_secondary
+    bnez t0, _start_secondary
     .option push
     .option norelax
     la sp, __stack_top
@@ -20,6 +20,12 @@ _start:
 2:
     tail __someboot_main
 
-.Lpark_secondary:
-    wfi
-    j .Lpark_secondary
+.global _start_secondary
+_start_secondary:
+    csrci mstatus, 8
+    .option push
+    .option norelax
+    la sp, __stack_cpu1_top
+    la gp, __global_pointer$
+    .option pop
+    tail __someboot_secondary_main

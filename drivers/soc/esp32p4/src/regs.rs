@@ -91,12 +91,22 @@ pub const SYSTIMER_UNIT0_VALUE_VALID: u32 = 1 << 29;
 /// HP System register base (cross-core interrupts and stall status).
 pub const HP_SYS_BASE: usize = 0x500E_5000;
 pub const HP_SYS_SIZE: usize = 0x100;
+pub const HP_SYS_CPU_INT_FROM_CPU_0_OFFSET: usize = 0x10;
+pub const HP_SYS_CPU_INT_FROM_CPU_1_OFFSET: usize = 0x14;
+pub const HP_SYS_CPU_CORESTALLED_ST_OFFSET: usize = 0x64;
+pub const HP_SYS_CORE1_CORESTALLED_ST: u32 = 1 << 1;
 
 /// HP System Clock & Reset register base.
 pub const HP_SYS_CLKRST_BASE: usize = 0x500E_6000;
 pub const HP_SYS_CLKRST_SIZE: usize = 0x100;
+pub const HP_SYS_CLKRST_SOC_CLK_CTRL0_OFFSET: usize = 0x14;
+pub const HP_SYS_CLKRST_CORE1_CPU_CLK_EN: u32 = 1 << 4;
 pub const HP_SYS_CLKRST_SOC_CLK_CTRL2_OFFSET: usize = 0x1c;
 pub const HP_SYS_CLKRST_PERI_CLK_CTRL21_OFFSET: usize = 0x98;
+pub const HP_SYS_CLKRST_HP_RST_EN0_OFFSET: usize = 0xc0;
+pub const HP_SYS_CLKRST_RST_EN_CORE1_GLOBAL: u32 = 1 << 8;
+pub const HP_SYS_CLKRST_CPU_WAITI_CTRL0_OFFSET: usize = 0xf4;
+pub const HP_SYS_CLKRST_CORE1_WAITI_ICG_EN: u32 = 1 << 1;
 pub const HP_SYS_CLKRST_SYSTIMER_APB_CLK_EN: u32 = 1 << 23;
 pub const HP_SYS_CLKRST_SYSTIMER_CLK_SRC_SEL: u32 = 1 << 29;
 pub const HP_SYS_CLKRST_SYSTIMER_CLK_EN: u32 = 1 << 30;
@@ -104,6 +114,7 @@ pub const HP_SYS_CLKRST_SYSTIMER_CLK_EN: u32 = 1 << 30;
 /// LP System register base (Core 1 boot address).
 pub const LP_SYS_BASE: usize = 0x5011_0000;
 pub const LP_SYS_SIZE: usize = 0x200;
+pub const LP_SYS_BOOT_ADDR_HP_CORE1_OFFSET: usize = 0x164;
 
 /// LP Clock & Reset register base.
 pub const LP_CLKRST_BASE: usize = 0x5011_1000;
@@ -112,6 +123,10 @@ pub const LP_CLKRST_SIZE: usize = 0x100;
 /// PMU register base (CPU software stall control).
 pub const PMU_BASE: usize = 0x5011_5000;
 pub const PMU_SIZE: usize = 0x300;
+pub const PMU_CPU_SW_STALL_OFFSET: usize = 0x200;
+pub const PMU_HPCORE1_STALL_SHIFT: u32 = 16;
+pub const PMU_HPCORE1_STALL_MASK: u32 = 0xff << PMU_HPCORE1_STALL_SHIFT;
+pub const PMU_STALL_CODE_UNSTALL: u32 = 0xff;
 
 /// LP Watchdog & Super Watchdog register base.
 pub const LP_WDT_BASE: usize = 0x5011_6000;

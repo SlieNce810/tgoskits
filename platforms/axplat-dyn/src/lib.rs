@@ -36,12 +36,19 @@ core::cfg_select! {
             unsafe extern "C" {
                 static __stack_bottom: u8;
                 static __stack_top: u8;
+                static __stack_cpu1_bottom: u8;
+                static __stack_cpu1_top: u8;
             }
-            let start = (&raw const __stack_bottom).addr();
-            if cpu_id == 0 {
-                (start.into(), (&raw const __stack_top).addr() - start)
-            } else {
-                (0.into(), 0)
+            match cpu_id {
+                0 => {
+                    let start = (&raw const __stack_bottom).addr();
+                    (start.into(), (&raw const __stack_top).addr() - start)
+                }
+                1 => {
+                    let start = (&raw const __stack_cpu1_bottom).addr();
+                    (start.into(), (&raw const __stack_cpu1_top).addr() - start)
+                }
+                _ => (0.into(), 0),
             }
         }
     }
