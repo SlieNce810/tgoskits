@@ -12,7 +12,9 @@ pub mod console;
 #[cfg(any(target_arch = "riscv32", test))]
 mod counter;
 pub mod cpu_protect;
+pub mod gpio;
 mod lock;
+pub mod mipi_dsi;
 pub mod psram;
 pub mod regs;
 #[cfg(target_arch = "riscv32")]
@@ -47,13 +49,20 @@ pub const MMIO_RANGES: &[(usize, usize)] = &[
     (regs::CLIC_BASE, regs::CLIC_SIZE),
     (regs::ASSIST_DEBUG_BASE, regs::ASSIST_DEBUG_SIZE),
     (regs::CACHE_BASE, regs::CACHE_SIZE),
+    (regs::USB_WRAP_BASE, regs::USB_WRAP_SIZE),
+    (regs::DW_GDMA_BASE, regs::DW_GDMA_SIZE),
     (regs::PSRAM_MSPI0_BASE, regs::PSRAM_MSPI0_SIZE),
     (regs::PSRAM_MSPI1_BASE, regs::PSRAM_MSPI1_SIZE),
+    (regs::DSI_HOST_BASE, regs::DSI_HOST_SIZE),
+    (regs::DSI_BRG_BASE, regs::DSI_BRG_SIZE),
     (regs::TIMG0_BASE, regs::TIMG_SIZE),
     (regs::TIMG1_BASE, regs::TIMG_SIZE),
     (regs::UART0_BASE, regs::UART0_SIZE),
+    (regs::USB_SERIAL_JTAG_BASE, regs::USB_SERIAL_JTAG_SIZE),
     (regs::INTMTX_CORE0_BASE, regs::INTMTX_SIZE),
     (regs::INTMTX_CORE1_BASE, regs::INTMTX_SIZE),
+    (regs::GPIO_BASE, regs::GPIO_SIZE),
+    (regs::IO_MUX_BASE, regs::IO_MUX_SIZE),
     (regs::IOMUX_MSPI_PIN_BASE, regs::IOMUX_MSPI_PIN_SIZE),
     (regs::SYSTIMER_BASE, regs::SYSTIMER_SIZE),
     (regs::HP_SYS_BASE, regs::HP_SYS_SIZE),

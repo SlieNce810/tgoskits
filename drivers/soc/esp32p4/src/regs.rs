@@ -134,9 +134,37 @@ pub const HP_SYS_CLKRST_APB_CLK_DIV_NUM_SHIFT: u32 = 16;
 pub const HP_SYS_CLKRST_APB_CLK_DIV_NUM_MASK: u32 = 0xff << HP_SYS_CLKRST_APB_CLK_DIV_NUM_SHIFT;
 pub const HP_SYS_CLKRST_SOC_CLK_CTRL0_OFFSET: usize = 0x14;
 pub const HP_SYS_CLKRST_CORE1_CPU_CLK_EN: u32 = 1 << 4;
+pub const HP_SYS_CLKRST_GDMA_CPU_CLK_EN: u32 = 1 << 13;
 pub const HP_SYS_CLKRST_PSRAM_SYS_CLK_EN: u32 = 1 << 31;
+pub const HP_SYS_CLKRST_SOC_CLK_CTRL1_OFFSET: usize = 0x18;
+pub const HP_SYS_CLKRST_GDMA_SYS_CLK_EN: u32 = 1 << 5;
+pub const HP_SYS_CLKRST_DSI_SYS_CLK_EN: u32 = 1 << 12;
 pub const HP_SYS_CLKRST_SOC_CLK_CTRL2_OFFSET: usize = 0x1c;
+pub const HP_SYS_CLKRST_REF_CLK_CTRL1_OFFSET: usize = 0x28;
+pub const HP_SYS_CLKRST_REF_240M_CLK_EN: u32 = 1 << 30;
+pub const HP_SYS_CLKRST_REF_CLK_CTRL2_OFFSET: usize = 0x2c;
+pub const HP_SYS_CLKRST_REF_20M_CLK_EN: u32 = 1 << 8;
 pub const HP_SYS_CLKRST_PERI_CLK_CTRL00_OFFSET: usize = 0x30;
+pub const HP_SYS_CLKRST_PERI_CLK_CTRL02_OFFSET: usize = 0x38;
+pub const HP_SYS_CLKRST_MIPI_DSI_DPHY_CLK_SRC_SEL_SHIFT: u32 = 30;
+pub const HP_SYS_CLKRST_MIPI_DSI_DPHY_CLK_SRC_SEL_MASK: u32 =
+    0x3 << HP_SYS_CLKRST_MIPI_DSI_DPHY_CLK_SRC_SEL_SHIFT;
+pub const HP_SYS_CLKRST_PERI_CLK_CTRL03_OFFSET: usize = 0x3c;
+pub const HP_SYS_CLKRST_MIPI_DSI_DPHY_CFG_CLK_EN: u32 = 1 << 0;
+pub const HP_SYS_CLKRST_MIPI_DSI_DPHY_PLL_REFCLK_EN: u32 = 1 << 1;
+pub const HP_SYS_CLKRST_MIPI_DSI_DPICLK_SRC_SEL_SHIFT: u32 = 5;
+pub const HP_SYS_CLKRST_MIPI_DSI_DPICLK_SRC_SEL_MASK: u32 =
+    0x3 << HP_SYS_CLKRST_MIPI_DSI_DPICLK_SRC_SEL_SHIFT;
+pub const HP_SYS_CLKRST_MIPI_DSI_DPICLK_EN: u32 = 1 << 7;
+pub const HP_SYS_CLKRST_MIPI_DSI_DPICLK_DIV_NUM_SHIFT: u32 = 8;
+pub const HP_SYS_CLKRST_MIPI_DSI_DPICLK_DIV_NUM_MASK: u32 =
+    0xff << HP_SYS_CLKRST_MIPI_DSI_DPICLK_DIV_NUM_SHIFT;
+pub const HP_SYS_CLKRST_MIPI_DSI_DPHY_PLL_REFCLK_SRC_SEL_SHIFT: u32 = 16;
+pub const HP_SYS_CLKRST_MIPI_DSI_DPHY_PLL_REFCLK_SRC_SEL_MASK: u32 =
+    0x7 << HP_SYS_CLKRST_MIPI_DSI_DPHY_PLL_REFCLK_SRC_SEL_SHIFT;
+pub const HP_SYS_CLKRST_MIPI_DSI_DPHY_PLL_REFCLK_DIV_NUM_SHIFT: u32 = 19;
+pub const HP_SYS_CLKRST_MIPI_DSI_DPHY_PLL_REFCLK_DIV_NUM_MASK: u32 =
+    0xff << HP_SYS_CLKRST_MIPI_DSI_DPHY_PLL_REFCLK_DIV_NUM_SHIFT;
 pub const HP_SYS_CLKRST_PSRAM_CLK_SRC_SEL_SHIFT: u32 = 12;
 pub const HP_SYS_CLKRST_PSRAM_CLK_SRC_SEL_MASK: u32 = 0x3 << HP_SYS_CLKRST_PSRAM_CLK_SRC_SEL_SHIFT;
 pub const HP_SYS_CLKRST_PSRAM_PLL_CLK_EN: u32 = 1 << 14;
@@ -150,8 +178,10 @@ pub const HP_SYS_CLKRST_MSPI_CAL_END: u32 = 1 << 8;
 pub const HP_SYS_CLKRST_MSPI_CAL_STOP: u32 = 1 << 9;
 pub const HP_SYS_CLKRST_HP_RST_EN0_OFFSET: usize = 0xc0;
 pub const HP_SYS_CLKRST_RST_EN_CORE1_GLOBAL: u32 = 1 << 8;
+pub const HP_SYS_CLKRST_RST_EN_GDMA: u32 = 1 << 21;
 pub const HP_SYS_CLKRST_RST_EN_DUAL_MSPI_AXI: u32 = 1 << 23;
 pub const HP_SYS_CLKRST_RST_EN_DUAL_MSPI_APB: u32 = 1 << 25;
+pub const HP_SYS_CLKRST_RST_EN_DSI_BRG: u32 = 1 << 26;
 pub const HP_SYS_CLKRST_CPU_WAITI_CTRL0_OFFSET: usize = 0xf4;
 pub const HP_SYS_CLKRST_CORE1_WAITI_ICG_EN: u32 = 1 << 1;
 pub const HP_SYS_CLKRST_SYSTIMER_APB_CLK_EN: u32 = 1 << 23;
@@ -177,6 +207,9 @@ pub const PMU_BASE: usize = 0x5011_5000;
 pub const PMU_SIZE: usize = 0x300;
 pub const PMU_RF_PWC_OFFSET: usize = 0x15c;
 pub const PMU_MSPI_PHY_XPD: u32 = 1 << 24;
+/// Internal LDO VO3 (`ldo_unit = 2`, `ext_ldo[1]` = `P0_0P2A`) powering MIPI DPHY.
+pub const PMU_EXT_LDO_VO3_OFFSET: usize = 0x1c0;
+pub const PMU_EXT_LDO_VO3_ANA_OFFSET: usize = 0x1c4;
 /// Internal LDO VO2 (`ldo_unit = 1`, `ext_ldo[3]` = `P1_0P1A`) powering PSRAM + MPLL.
 pub const PMU_EXT_LDO_VO2_OFFSET: usize = 0x1d0;
 pub const PMU_EXT_LDO_VO2_ANA_OFFSET: usize = 0x1d4;
@@ -207,6 +240,12 @@ pub const EFUSE_LDO_VO2_DREF_SHIFT: u32 = 28;
 pub const EFUSE_LDO_VO2_DREF_MASK: u32 = 0x0f;
 pub const EFUSE_LDO_VO2_MUL_SHIFT: u32 = 3;
 pub const EFUSE_LDO_VO2_MUL_MASK: u32 = 0x07;
+pub const EFUSE_LDO_VO3_K_SHIFT: u32 = 6;
+pub const EFUSE_LDO_VO3_K_MASK: u32 = 0xff;
+pub const EFUSE_LDO_VO3_VOS_SHIFT: u32 = 14;
+pub const EFUSE_LDO_VO3_VOS_MASK: u32 = 0x3f;
+pub const EFUSE_LDO_VO3_C_SHIFT: u32 = 20;
+pub const EFUSE_LDO_VO3_C_MASK: u32 = 0x3f;
 
 /// ASSIST_DEBUG / CPU bus monitor register base (hardware stack guard).
 pub const ASSIST_DEBUG_BASE: usize = 0x3FF0_6000;
@@ -397,3 +436,133 @@ pub const SPIMEM3_CLKCNT_H_SHIFT: u32 = 8;
 pub const SPIMEM3_CLKCNT_N_SHIFT: u32 = 16;
 pub const SPIMEM3_DDR_OFFSET: usize = 0xd4;
 pub const SPIMEM3_FMEM_VAR_DUMMY: u32 = 1 << 1;
+
+/// USB Serial/JTAG register base (`USB_DEVICE_CONF0_REG` owns GPIO24/25 pads by default).
+pub const USB_SERIAL_JTAG_BASE: usize = 0x500D_2000;
+pub const USB_SERIAL_JTAG_SIZE: usize = 0x100;
+pub const USB_SERIAL_JTAG_CONF0_OFFSET: usize = 0x18;
+pub const USB_SERIAL_JTAG_USB_PAD_ENABLE: u32 = 1 << 14;
+
+/// USB Wrap register base (`USB_WRAP_OTG_CONF_REG` owns GPIO26/27 pads when enabled).
+pub const USB_WRAP_BASE: usize = 0x5008_0000;
+pub const USB_WRAP_SIZE: usize = 0x100;
+pub const USB_WRAP_OTG_CONF_OFFSET: usize = 0x00;
+pub const USB_WRAP_USB_PAD_ENABLE: u32 = 1 << 18;
+
+/// HP GPIO register base (55 HP GPIOs: `0..32` in bank 0, `32..55` in bank 1).
+pub const GPIO_BASE: usize = 0x500E_0000;
+pub const GPIO_SIZE: usize = 0x800;
+pub const GPIO_OUT_W1TS_OFFSET: usize = 0x008;
+pub const GPIO_OUT_W1TC_OFFSET: usize = 0x00c;
+pub const GPIO_OUT1_W1TS_OFFSET: usize = 0x014;
+pub const GPIO_OUT1_W1TC_OFFSET: usize = 0x018;
+pub const GPIO_ENABLE_W1TS_OFFSET: usize = 0x024;
+pub const GPIO_ENABLE_W1TC_OFFSET: usize = 0x028;
+pub const GPIO_ENABLE1_W1TS_OFFSET: usize = 0x030;
+pub const GPIO_ENABLE1_W1TC_OFFSET: usize = 0x034;
+pub const GPIO_FUNC0_OUT_SEL_CFG_OFFSET: usize = 0x558;
+/// GPIO Matrix output signal index for simple software-driven GPIO output.
+pub const GPIO_SIG_GPIO_OUT_IDX: u32 = 256;
+
+/// HP IO_MUX register base (`GPIO0` at `+0x04`, stride 4 bytes per pin).
+pub const IO_MUX_BASE: usize = 0x500E_1000;
+pub const IO_MUX_SIZE: usize = 0x200;
+pub const IO_MUX_GPIO0_OFFSET: usize = 0x04;
+pub const IO_MUX_FUN_IE: u32 = 1 << 9;
+pub const IO_MUX_FUN_DRV_SHIFT: u32 = 10;
+pub const IO_MUX_FUN_DRV_MASK: u32 = 0x3 << IO_MUX_FUN_DRV_SHIFT;
+pub const IO_MUX_MCU_SEL_SHIFT: u32 = 12;
+pub const IO_MUX_MCU_SEL_MASK: u32 = 0x7 << IO_MUX_MCU_SEL_SHIFT;
+/// IO_MUX function index selecting GPIO mode on ESP32-P4 pads.
+pub const IO_MUX_FUNC_GPIO: u32 = 1;
+
+/// Synopsys DW-AXI-DMAC (`DW_GDMA`) register base for MIPI DSI/CSI streaming.
+pub const DW_GDMA_BASE: usize = 0x5008_1000;
+pub const DW_GDMA_SIZE: usize = 0x500;
+pub const DW_GDMA_CFG0_OFFSET: usize = 0x010;
+pub const DW_GDMA_CFG0_DMAC_EN: u32 = 1 << 0;
+pub const DW_GDMA_CFG0_INT_EN: u32 = 1 << 1;
+pub const DW_GDMA_CHEN0_OFFSET: usize = 0x018;
+pub const DW_GDMA_CHEN0_CH1_EN: u32 = 1 << 0;
+pub const DW_GDMA_CHEN0_CH1_EN_WE: u32 = 1 << 8;
+pub const DW_GDMA_RESET0_OFFSET: usize = 0x058;
+pub const DW_GDMA_RESET0_DMAC_RST: u32 = 1 << 0;
+pub const DW_GDMA_CH1_SAR0_OFFSET: usize = 0x100;
+pub const DW_GDMA_CH1_SAR1_OFFSET: usize = 0x104;
+pub const DW_GDMA_CH1_DAR0_OFFSET: usize = 0x108;
+pub const DW_GDMA_CH1_DAR1_OFFSET: usize = 0x10c;
+pub const DW_GDMA_CH1_BLOCK_TS0_OFFSET: usize = 0x110;
+pub const DW_GDMA_CH1_CTL0_OFFSET: usize = 0x118;
+pub const DW_GDMA_CH1_CTL1_OFFSET: usize = 0x11c;
+pub const DW_GDMA_CH1_CFG0_OFFSET: usize = 0x120;
+pub const DW_GDMA_CH1_CFG1_OFFSET: usize = 0x124;
+pub const DW_GDMA_CH1_LLP0_OFFSET: usize = 0x128;
+pub const DW_GDMA_CH1_LLP1_OFFSET: usize = 0x12c;
+pub const DW_GDMA_CH1_STATUS0_OFFSET: usize = 0x130;
+pub const DW_GDMA_CH1_INTSTATUS_ENABLE0_OFFSET: usize = 0x180;
+pub const DW_GDMA_CH1_INTSTATUS0_OFFSET: usize = 0x188;
+
+/// MIPI DSI Host controller register base (`Synopsys DWC_mipi_dsi_host`).
+pub const DSI_HOST_BASE: usize = 0x500A_0000;
+pub const DSI_HOST_SIZE: usize = 0x200;
+pub const DSI_HOST_PWR_UP_OFFSET: usize = 0x04;
+pub const DSI_HOST_CLKMGR_CFG_OFFSET: usize = 0x08;
+pub const DSI_HOST_DPI_VCID_OFFSET: usize = 0x0c;
+pub const DSI_HOST_DPI_COLOR_CODING_OFFSET: usize = 0x10;
+pub const DSI_HOST_DPI_CFG_POL_OFFSET: usize = 0x14;
+pub const DSI_HOST_PCKHDL_CFG_OFFSET: usize = 0x2c;
+pub const DSI_HOST_MODE_CFG_OFFSET: usize = 0x34;
+pub const DSI_HOST_VID_MODE_CFG_OFFSET: usize = 0x38;
+pub const DSI_HOST_VID_PKT_SIZE_OFFSET: usize = 0x3c;
+pub const DSI_HOST_VID_NUM_CHUNKS_OFFSET: usize = 0x40;
+pub const DSI_HOST_VID_NULL_SIZE_OFFSET: usize = 0x44;
+pub const DSI_HOST_VID_HSA_TIME_OFFSET: usize = 0x48;
+pub const DSI_HOST_VID_HBP_TIME_OFFSET: usize = 0x4c;
+pub const DSI_HOST_VID_HLINE_TIME_OFFSET: usize = 0x50;
+pub const DSI_HOST_VID_VSA_LINES_OFFSET: usize = 0x54;
+pub const DSI_HOST_VID_VBP_LINES_OFFSET: usize = 0x58;
+pub const DSI_HOST_VID_VFP_LINES_OFFSET: usize = 0x5c;
+pub const DSI_HOST_VID_VACTIVE_LINES_OFFSET: usize = 0x60;
+pub const DSI_HOST_CMD_MODE_CFG_OFFSET: usize = 0x68;
+pub const DSI_HOST_GEN_HDR_OFFSET: usize = 0x6c;
+pub const DSI_HOST_GEN_PLD_DATA_OFFSET: usize = 0x70;
+pub const DSI_HOST_CMD_PKT_STATUS_OFFSET: usize = 0x74;
+pub const DSI_HOST_TO_CNT_CFG_OFFSET: usize = 0x78;
+pub const DSI_HOST_HS_RD_TO_CNT_OFFSET: usize = 0x7c;
+pub const DSI_HOST_LP_RD_TO_CNT_OFFSET: usize = 0x80;
+pub const DSI_HOST_HS_WR_TO_CNT_OFFSET: usize = 0x84;
+pub const DSI_HOST_LP_WR_TO_CNT_OFFSET: usize = 0x88;
+pub const DSI_HOST_BTA_TO_CNT_OFFSET: usize = 0x8c;
+pub const DSI_HOST_LPCLK_CTRL_OFFSET: usize = 0x94;
+pub const DSI_HOST_PHY_TMR_LPCLK_CFG_OFFSET: usize = 0x98;
+pub const DSI_HOST_PHY_TMR_CFG_OFFSET: usize = 0x9c;
+pub const DSI_HOST_PHY_RSTZ_OFFSET: usize = 0xa0;
+pub const DSI_HOST_PHY_IF_CFG_OFFSET: usize = 0xa4;
+pub const DSI_HOST_PHY_STATUS_OFFSET: usize = 0xb0;
+pub const DSI_HOST_PHY_TST_CTRL0_OFFSET: usize = 0xb4;
+pub const DSI_HOST_PHY_TST_CTRL1_OFFSET: usize = 0xb8;
+pub const DSI_HOST_PHY_TMR_RD_CFG_OFFSET: usize = 0xf4;
+
+/// MIPI DSI Bridge register base and DMA FIFO aperture.
+pub const DSI_BRG_BASE: usize = 0x500A_0800;
+pub const DSI_BRG_SIZE: usize = 0x100;
+pub const DSI_BRG_EN_OFFSET: usize = 0x04;
+pub const DSI_BRG_DMA_REQ_CFG_OFFSET: usize = 0x08;
+pub const DSI_BRG_RAW_NUM_CFG_OFFSET: usize = 0x0c;
+pub const DSI_BRG_PIXEL_TYPE_OFFSET: usize = 0x18;
+pub const DSI_BRG_DPI_V_CFG0_OFFSET: usize = 0x30;
+pub const DSI_BRG_DPI_V_CFG1_OFFSET: usize = 0x34;
+pub const DSI_BRG_DPI_H_CFG0_OFFSET: usize = 0x38;
+pub const DSI_BRG_DPI_H_CFG1_OFFSET: usize = 0x3c;
+pub const DSI_BRG_DPI_MISC_CONFIG_OFFSET: usize = 0x40;
+pub const DSI_BRG_DPI_CONFIG_UPDATE_OFFSET: usize = 0x44;
+pub const DSI_BRG_INT_ENA_OFFSET: usize = 0x50;
+pub const DSI_BRG_INT_CLR_OFFSET: usize = 0x54;
+pub const DSI_BRG_INT_RAW_OFFSET: usize = 0x58;
+pub const DSI_BRG_INT_ST_OFFSET: usize = 0x5c;
+pub const DSI_BRG_DMA_FRAME_INTERVAL_OFFSET: usize = 0x6c;
+pub const DSI_BRG_DMA_FLOW_CTRL_OFFSET: usize = 0x88;
+pub const DSI_BRG_RAW_BUF_ALMOST_EMPTY_THRD_OFFSET: usize = 0x8c;
+
+/// MIPI DSI Bridge AXI-DMA write FIFO destination address.
+pub const MIPI_DSI_BRG_MEM_BASE: u32 = 0x5010_5000;

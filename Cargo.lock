@@ -948,6 +948,7 @@ dependencies = [
  "cv181x-sdhci",
  "dma-api",
  "dwmmc-host",
+ "esp32p4-peripherals",
  "eth-intel",
  "fdt-edit",
  "fxmac_rs",

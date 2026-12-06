@@ -15,6 +15,7 @@ default = ["arceos"]
 # capability in the application manifest instead of relying on axbuild fixes.
 arceos = ["dep:ax-std", "ax-std/arceos", "ax-std/fatfs", "ax-std/nvme"]
 arceos-nommu = ["dep:ax-std", "ax-std/arceos-core", "ax-std/fs"]
+esp32p4-dsi = ["ax-std/esp32p4-dsi"]
 
 [dependencies]
 ax-std = { workspace = true, optional = true, default-features = false }

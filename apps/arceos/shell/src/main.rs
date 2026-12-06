@@ -26,6 +26,11 @@ fn print_prompt() {
 }
 
 fn main() {
+    #[cfg(feature = "esp32p4-dsi")]
+    let _ = ax_std::os::arceos::api::stdio::ax_console_enable_fb_mirror(
+        "ArceOS Shell  |  ESP32-P4  480x854",
+    );
+
     let mut stdin = std::io::stdin();
     let mut stdout = std::io::stdout();
 

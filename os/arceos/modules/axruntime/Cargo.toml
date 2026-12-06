@@ -55,7 +55,7 @@ vmap-task-stack = ["ipi", "paging"]
 # Request kernel TLS; `uspace` takes precedence and disables kernel TLS.
 tls = ["ax-hal/tls"]
 
-display = ["paging", "rdrive", "dep:ax-gpu", "ax-driver/gpu"]
+display = ["rdrive", "dep:ax-gpu", "ax-driver/gpu"]
 fs = [
   "rdrive",
   "dep:ax-fs-ng",

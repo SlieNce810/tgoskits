@@ -98,7 +98,7 @@ pub(super) static ESP32P4_DEVKIT_SHELL: ArceosPreset = ArceosPreset {
             },
         },
     )
-    .with_feature_sets(&[&["arceos-nommu", "esp-idf", "tlsf", "fp-simd"]])
+    .with_feature_sets(&[&["arceos-nommu", "esp-idf", "tlsf", "fp-simd", "esp32p4-dsi"]])
     .with_env(&[
         ("AX_BOARD", "esp32p4-devkit-full"),
         ("AX_PLATFORM_CRATE", "axplat_dyn"),

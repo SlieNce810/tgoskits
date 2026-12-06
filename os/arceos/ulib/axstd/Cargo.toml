@@ -127,6 +127,7 @@ virtio-socket = ["rdrive", "ax-driver/virtio-socket"]
 
 # Display
 display = ["rdrive", "ax-api/display", "ax-runtime/display"]
+esp32p4-dsi = ["display", "ax-driver/esp32p4-dsi"]
 
 # Input
 input = ["rdrive", "ax-runtime/input"]

@@ -10,7 +10,7 @@ description = "ArceOS GPU device and resource runtime"
 host-test = ["ax-hal/host-test", "ax-task/host-test"]
 
 [dependencies]
-ax-hal.workspace = true
+ax-hal = { workspace = true, default-features = false }
 ax-lazyinit.workspace = true
 ax-memory-addr.workspace = true
 ax-task.workspace = true

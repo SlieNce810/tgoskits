@@ -13,11 +13,17 @@ cfg_net! {
 
 cfg_display! {
     mod display;
+    mod fbterm;
     pub use display::*;
 }
 
 mod stdio {
-    use core::fmt::{self, Write};
+    use core::{
+        fmt::{self, Write},
+        sync::atomic::{AtomicBool, Ordering},
+    };
+
+    static LAST_WAS_CR: AtomicBool = AtomicBool::new(false);
 
     fn runtime_input() -> ax_runtime::RuntimeResult<&'static ax_runtime::console::TaskConsoleInput>
     {
@@ -38,8 +44,17 @@ mod stdio {
             }
             for item in &items[..count] {
                 if let ax_runtime::console::RxItem::Byte { byte, .. } = *item {
-                    buf[read] = if byte == b'\r' { b'\n' } else { byte };
-                    read += 1;
+                    if byte == b'\r' {
+                        LAST_WAS_CR.store(true, Ordering::Release);
+                        buf[read] = b'\n';
+                        read += 1;
+                    } else if byte == b'\n' && LAST_WAS_CR.swap(false, Ordering::AcqRel) {
+                        continue;
+                    } else {
+                        LAST_WAS_CR.store(false, Ordering::Release);
+                        buf[read] = byte;
+                        read += 1;
+                    }
                 }
             }
         }
@@ -48,13 +63,34 @@ mod stdio {
 
     pub fn ax_console_write_bytes(buf: &[u8]) -> crate::ApiResult<usize> {
         let output = ax_runtime::console::output()?;
-        Ok(output.write_text_all(buf)?)
+        let written = output.write_text_all(buf)?;
+        #[cfg(feature = "display")]
+        super::fbterm::write_bytes(&buf[..written]);
+        Ok(written)
     }
 
     pub fn ax_console_write_fmt(args: fmt::Arguments) -> fmt::Result {
+        #[cfg(feature = "display")]
+        if super::fbterm::is_enabled() {
+            let mut s = alloc::string::String::new();
+            let _ = fmt::Write::write_fmt(&mut s, args);
+            super::fbterm::write_bytes(s.as_bytes());
+        }
         ax_runtime::console::output()
             .map_err(|_| fmt::Error)?
             .write_fmt(args)
+    }
+
+    /// Enables mirroring console output to the boot framebuffer terminal window.
+    #[cfg(feature = "display")]
+    pub fn ax_console_enable_fb_mirror(title: &str) -> bool {
+        super::fbterm::enable(title)
+    }
+
+    /// Returns `false` when display support is not compiled in.
+    #[cfg(not(feature = "display"))]
+    pub fn ax_console_enable_fb_mirror(_title: &str) -> bool {
+        false
     }
 
     pub fn ax_console_wait_readable() -> crate::ApiResult {

@@ -85,6 +85,8 @@ pub mod stdio {
         pub fn ax_console_wait_readable() -> crate::ApiResult;
         /// Drains queued task output through the physical UART.
         pub fn ax_console_flush() -> crate::ApiResult;
+        /// Enables mirroring console output into a framebuffer terminal window when a display exists.
+        pub fn ax_console_enable_fb_mirror(title: &str) -> bool;
     }
 }
 
