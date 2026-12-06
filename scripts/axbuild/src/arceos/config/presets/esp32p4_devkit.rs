@@ -82,3 +82,32 @@ pub(super) static ESP32P4_DEVKIT_FULL: ArceosPreset = ArceosPreset {
     freestanding: true,
     app_c: None,
 };
+
+pub(super) static ESP32P4_DEVKIT_SHELL: ArceosPreset = ArceosPreset {
+    name: "esp32p4-devkit-shell",
+    common: CommonPreset::new(
+        &boards::ESP32P4_DEVKIT_FULL,
+        CommonDefaults {
+            log: LogLevel::Info,
+            max_cpu_num: Some(2),
+            runtime: RuntimeOptions {
+                task_stack_size: Some(32 * 1024),
+                thread_capacity: Some(64),
+                kernel_thread_stack_size: Some(32 * 1024),
+                ..CommonDefaults::DEFAULT.runtime
+            },
+        },
+    )
+    .with_feature_sets(&[&["arceos-nommu", "esp-idf", "tlsf", "fp-simd"]])
+    .with_env(&[
+        ("AX_BOARD", "esp32p4-devkit-full"),
+        ("AX_PLATFORM_CRATE", "axplat_dyn"),
+        ("AX_ARCH", "riscv32"),
+        ("AX_PLATFORM", "ESP32-P4-DevKit-Full"),
+        ("CARGO_PROFILE_RELEASE_OPT_LEVEL", "z"),
+    ]),
+    package: "arceos-shell",
+    to_bin: false,
+    freestanding: false,
+    app_c: None,
+};

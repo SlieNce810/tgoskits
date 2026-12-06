@@ -10,12 +10,13 @@ use core::{
     any::Any,
     iter,
     ops::Deref,
-    sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering},
+    sync::atomic::{AtomicBool, AtomicU8, Ordering},
     time::Duration,
 };
 
 use hashbrown::HashMap;
 use inherit_methods_macro::inherit_methods;
+use kernutil::atomic::AtomicU64;
 
 use crate::{
     CreateAttr, CreateSpec, DeviceId, DirEntry, DirEntrySink, DirMutOps, DirNode, DirNodeOps,

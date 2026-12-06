@@ -40,6 +40,7 @@ pub(crate) static PRESETS: &[&ArceosPreset] = &[
     &esp32p4_devkit::ESP32P4_DEVKIT,
     &esp32p4_devkit::ESP32P4_DEVKIT_FPU,
     &esp32p4_devkit::ESP32P4_DEVKIT_FULL,
+    &esp32p4_devkit::ESP32P4_DEVKIT_SHELL,
     &orangepi_5_plus::ORANGEPI_5_PLUS,
     &qemu_aarch64::QEMU_AARCH64,
     &qemu_loongarch64::QEMU_LOONGARCH64,

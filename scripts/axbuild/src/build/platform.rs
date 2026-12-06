@@ -100,6 +100,12 @@ pub(super) fn is_known_axstd_feature(feature: &str) -> bool {
             | "wake-ipi"
             | "std-compat"
             | "freestanding"
+            | "esp-idf"
+            | "tlsf"
+            | "dyn-backend"
+            | "rdrive"
+            | "dtb"
+            | "arceos-core"
     )
 }
 

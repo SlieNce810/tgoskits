@@ -85,18 +85,23 @@ fn resolve_cargo_config_with_defaults(
         }
         cargo
     } else {
-        build::resolve_std_cargo_config(
+        let std_include_defaults = include_default_features && !static_rv32;
+        let mut cargo = build::resolve_std_cargo_config(
             build_info,
             build::StdBuildInput {
                 package: &request.package,
                 target: &request.target,
                 metadata,
                 axbuild_dir: &axbuild_dir,
-                include_default_features,
+                include_default_features: std_include_defaults,
                 runtime: request.runtime,
             },
             &mut files,
-        )?
+        )?;
+        if !std_include_defaults && !cargo.args.iter().any(|arg| arg == "--no-default-features") {
+            cargo.args.push("--no-default-features".to_string());
+        }
+        cargo
     };
     cargo.to_bin |= to_bin;
     Ok((cargo, files))
@@ -189,6 +194,54 @@ mod tests {
         let mut std_rv32 = rv32_request;
         std_rv32.config.freestanding = false;
         assert!(load_cargo_config(&std_rv32, &workspace).is_err());
+
+        let esp32p4_shell_request = ResolvedBuildRequest {
+            package: "arceos-shell".to_string(),
+            arch: "riscv32".to_string(),
+            target: ax_config::boards::TARGET_RISCV32_F.to_string(),
+            smp: Some(2),
+            debug: false,
+            source: crate::build::ConfigSource::Preset("esp32p4-devkit-shell".to_string()),
+            config: crate::arceos::config::presets::find_preset("esp32p4-devkit-shell")
+                .unwrap()
+                .materialize(),
+            runtime: ax_config::resolve_runtime(Some(2), Default::default(), &Default::default())
+                .unwrap(),
+            runtime_env: Default::default(),
+            environment_features: Vec::new(),
+            qemu_config: None,
+            uboot_config: None,
+        };
+        let esp32p4_shell_cargo = load_cargo_config(&esp32p4_shell_request, &workspace).unwrap();
+        assert!(
+            esp32p4_shell_cargo
+                .target
+                .ends_with("scripts/targets/std/riscv32imafc-unknown-linux-musl.json")
+        );
+        assert!(
+            esp32p4_shell_cargo
+                .args
+                .iter()
+                .any(|arg| arg == "--no-default-features")
+        );
+        assert!(
+            esp32p4_shell_cargo
+                .features
+                .iter()
+                .any(|f| f == "arceos-nommu")
+        );
+        assert!(
+            esp32p4_shell_cargo
+                .features
+                .iter()
+                .any(|f| f == "ax-std/esp-idf")
+        );
+        assert!(
+            esp32p4_shell_cargo
+                .features
+                .iter()
+                .any(|f| f == "ax-std/tlsf")
+        );
 
         let mut pie_request = test_support::arceos_request(
             &PathBuf::from("test-suit/arceos/cpu/normal/freestanding/build.toml"),

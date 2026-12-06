@@ -205,12 +205,19 @@ fn package_metadata_resolves_mmu_capability_through_defaults_and_aliases() {
 fn package_mmu_detection_does_not_mutate_feature_selection() {
     let metadata = repo_metadata();
 
-    let libc = CommonConfig {
+    let libc_fs = CommonConfig {
         features: vec!["fs".to_string()],
         ..CommonConfig::default()
     };
-    assert!(package_mmu_enabled("ax-libc", &metadata, &libc.features, true).unwrap());
-    assert_eq!(libc.features, vec!["fs".to_string()]);
+    assert!(!package_mmu_enabled("ax-libc", &metadata, &libc_fs.features, true).unwrap());
+    assert_eq!(libc_fs.features, vec!["fs".to_string()]);
+
+    let libc_net = CommonConfig {
+        features: vec!["net".to_string()],
+        ..CommonConfig::default()
+    };
+    assert!(package_mmu_enabled("ax-libc", &metadata, &libc_net.features, true).unwrap());
+    assert_eq!(libc_net.features, vec!["net".to_string()]);
 
     let app = CommonConfig::default();
     assert!(package_mmu_enabled("arceos-helloworld", &metadata, &app.features, true).unwrap());

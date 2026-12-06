@@ -192,5 +192,8 @@ mod tests;
 
 mod allocation;
 
-#[cfg(all(feature = "dyn-backend", not(any(test, feature = "host-test"))))]
+#[cfg(all(
+    feature = "dyn-backend",
+    not(any(test, feature = "host-test", target_arch = "riscv32"))
+))]
 pub(crate) use resources::snapshot_current_execution;

@@ -20,6 +20,7 @@ bitflags = { version = "2.10", optional = true }
 dma-api.workspace = true
 hashbrown = { version = "0.16", optional = true }
 irq-framework.workspace = true
+kernutil.workspace = true
 log.workspace = true
 rdif-block.workspace = true
 thiserror.workspace = true

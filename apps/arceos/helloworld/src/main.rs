@@ -1,4 +1,4 @@
-#[cfg(feature = "arceos")]
+#[cfg(any(feature = "arceos", feature = "arceos-nommu"))]
 use ax_std as _;
 
 #[cfg(feature = "boot-resources-smoke")]

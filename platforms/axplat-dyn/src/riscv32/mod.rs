@@ -50,13 +50,28 @@ impl ax_plat::console::ConsoleIf for Machine {
     fn fail_runtime_handoff_closed() {}
 
     fn irq_num() -> Option<ax_plat::irq::IrqId> {
-        None
+        Some(irq::UART0)
     }
 
-    fn set_input_irq_enabled(_enabled: bool) {}
+    fn set_input_irq_enabled(enabled: bool) {
+        somehal::console::set_input_irq_enabled(enabled);
+    }
 
     fn handle_irq() -> ConsoleIrqEvent {
-        ConsoleIrqEvent::empty()
+        let status = somehal::console::handle_irq();
+        let mut events = ConsoleIrqEvent::empty();
+        if (status & somehal::console::UART_RXFIFO_FULL_INT) != 0 {
+            events |= ConsoleIrqEvent::RX_READY;
+        }
+        if (status & somehal::console::UART_RXFIFO_OVF_INT) != 0 {
+            events |= ConsoleIrqEvent::OVERRUN;
+        }
+        if (status & (somehal::console::UART_PARITY_ERR_INT | somehal::console::UART_FRM_ERR_INT))
+            != 0
+        {
+            events |= ConsoleIrqEvent::RX_ERROR;
+        }
+        events
     }
 }
 

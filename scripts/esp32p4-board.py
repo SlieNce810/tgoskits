@@ -116,14 +116,45 @@ def package_image(elf: Path, name: str, version: str) -> Path:
     return output
 
 
-def build(preset: str, smp: int | None) -> Path:
+def to_wsl_path(path: Path) -> str:
+    """Convert a Windows absolute path (`E:\\foo\\bar`) into `/mnt/e/foo/bar`."""
+    resolved = path.resolve()
+    drive = resolved.drive.rstrip(":").lower()
+    rel = resolved.as_posix().split(":", 1)[-1].lstrip("/")
+    return f"/mnt/{drive}/{rel}"
+
+
+def build(
+    preset: str,
+    smp: int | None,
+    package: str | None = None,
+    use_wsl: bool = False,
+) -> Path:
     """Build the selected ArceOS preset and package it as an ESP32-P4 bin."""
-    cmd = ["cargo", "xtask", "arceos", "build", "--preset", preset]
+    xtask_args = ["cargo", "xtask", "arceos", "build", "--preset", preset]
+    if package:
+        xtask_args.extend(["--package", package])
     if smp is not None:
-        cmd.extend(["--smp", str(smp)])
-    result = subprocess.run(
-        cmd, cwd=WORKSPACE, check=True, stdout=subprocess.PIPE, text=True
-    )
+        xtask_args.extend(["--smp", str(smp)])
+
+    if use_wsl:
+        wsl_ws = to_wsl_path(WORKSPACE)
+        cmd_str = " ".join(xtask_args)
+        wsl_cmd = (
+            f"cd {wsl_ws} && export CARGO_TARGET_DIR=$HOME/.cache/tgoskits-wsl-target "
+            f"&& {cmd_str}"
+        )
+        result = subprocess.run(
+            ["wsl", "bash", "-lc", wsl_cmd],
+            cwd=WORKSPACE,
+            check=True,
+            stdout=subprocess.PIPE,
+            text=True,
+        )
+    else:
+        result = subprocess.run(
+            xtask_args, cwd=WORKSPACE, check=True, stdout=subprocess.PIPE, text=True
+        )
     print(result.stdout, end="")
     package_name = None
     elf_path = None
@@ -134,9 +165,23 @@ def build(preset: str, smp: int | None) -> Path:
             raw_path = line.split("=", 1)[1].strip()
             if raw_path.startswith("\\\\?\\"):
                 raw_path = raw_path[4:]
-            elf_path = Path(raw_path)
+            elf_path = raw_path
     if not package_name or not elf_path:
         raise ValueError("axbuild did not report package name and ELF path")
+
+    if use_wsl:
+        local_dir = WORKSPACE / "target" / "esp32p4-wsl"
+        local_dir.mkdir(parents=True, exist_ok=True)
+        local_elf = local_dir / Path(elf_path).name
+        wsl_dest = to_wsl_path(local_elf)
+        subprocess.run(
+            ["wsl", "bash", "-lc", f"cp {elf_path} {wsl_dest}"],
+            cwd=WORKSPACE,
+            check=True,
+        )
+        elf_file = local_elf
+    else:
+        elf_file = Path(elf_path)
 
     metadata = subprocess.check_output(
         ["cargo", "metadata", "--format-version", "1", "--no-deps"],
@@ -145,7 +190,7 @@ def build(preset: str, smp: int | None) -> Path:
     )
     for pkg in json.loads(metadata)["packages"]:
         if pkg["name"] == package_name:
-            return package_image(elf_path, package_name, pkg["version"])
+            return package_image(elf_file, package_name, pkg["version"])
     raise ValueError(f"Package {package_name!r} not found in cargo metadata")
 
 
@@ -182,8 +227,9 @@ def capture_boot_log(
     markers: tuple[bytes, ...],
     extra_soak_s: float,
     hard_reset: bool,
+    shell_commands: tuple[str, ...] = (),
 ) -> None:
-    """Read UART0 output, verify expected markers, and optionally soak-test WDT."""
+    """Read UART0 output, optionally drive interactive shell commands, and verify markers."""
     with serial.Serial(port_name, 115200, timeout=0.1) as port:
         if hard_reset:
             # Toggle EN (RTS) without pulling GPIO0/BOOT (DTR) low.
@@ -195,6 +241,9 @@ def capture_boot_log(
         deadline = time.monotonic() + timeout_s
         log = bytearray()
         markers_matched_at: float | None = None
+        next_cmd_idx = 0
+        prompt_count_sent = 0
+        last_cmd_sent_at = 0.0
 
         while time.monotonic() < deadline:
             chunk = port.read(2048)
@@ -204,7 +253,19 @@ def capture_boot_log(
                 log.extend(chunk)
             if b"ARCEOS_PANIC" in log or b"Guru Meditation" in log:
                 raise SystemExit("Kernel panic or fault detected in UART0 log")
-            if markers_matched_at is None and all(m in log for m in markers):
+
+            if next_cmd_idx < len(shell_commands):
+                prompts = log.count(b"$ ")
+                if prompts > prompt_count_sent and (time.monotonic() - last_cmd_sent_at) >= 0.05:
+                    cmd_bytes = (shell_commands[next_cmd_idx] + "\n").encode("utf-8")
+                    port.write(cmd_bytes)
+                    port.flush()
+                    prompt_count_sent = prompts
+                    next_cmd_idx += 1
+                    last_cmd_sent_at = time.monotonic()
+
+            all_cmds_sent = next_cmd_idx >= len(shell_commands)
+            if all_cmds_sent and markers_matched_at is None and all(m in log for m in markers):
                 markers_matched_at = time.monotonic()
                 if extra_soak_s <= 0:
                     return
@@ -229,26 +290,36 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["build", "flash", "boot"])
     parser.add_argument("--preset", default="esp32p4-devkit")
+    parser.add_argument("--package", default=None)
     parser.add_argument("--smp", type=int, default=None)
+    parser.add_argument("--wsl", action="store_true", help="Run cargo xtask build inside WSL")
     parser.add_argument("--port", default="COM15")
     parser.add_argument("--offset", type=lambda s: int(s, 0), default=DEFAULT_APP_OFFSET)
     parser.add_argument("--timeout", type=float, default=25.0)
     parser.add_argument("--soak", type=float, default=0.0)
     parser.add_argument("--marker", action="append", default=[])
+    parser.add_argument(
+        "--send",
+        action="append",
+        default=[],
+        help="Interactive shell command to send after each '$ ' prompt",
+    )
     args = parser.parse_args()
 
+    use_wsl = args.wsl or (os.name == "nt" and args.preset == "esp32p4-devkit-shell")
     markers = (
         tuple(m.encode("utf-8") for m in args.marker)
         if args.marker
         else DEFAULT_MARKERS
     )
+    shell_commands = tuple(args.send)
 
     if args.action == "build":
-        build(args.preset, args.smp)
+        build(args.preset, args.smp, package=args.package, use_wsl=use_wsl)
         return
 
     if args.action == "flash":
-        image = build(args.preset, args.smp)
+        image = build(args.preset, args.smp, package=args.package, use_wsl=use_wsl)
         flash_image(args.port, image, args.offset)
         # esptool --after hard_reset already resets the board; open serial immediately
         # and also trigger a clean RTS pulse so we capture from line 1 of ROM output.
@@ -258,6 +329,7 @@ def main() -> None:
             markers=markers,
             extra_soak_s=args.soak,
             hard_reset=True,
+            shell_commands=shell_commands,
         )
         return
 
@@ -267,6 +339,7 @@ def main() -> None:
         markers=markers,
         extra_soak_s=args.soak,
         hard_reset=True,
+        shell_commands=shell_commands,
     )
 
 

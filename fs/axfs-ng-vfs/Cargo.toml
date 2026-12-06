@@ -17,6 +17,7 @@ ax-sync = { workspace = true, features = ["sleep"] }
 bitflags = "2.10"
 hashbrown = "0.16"
 inherit-methods-macro = "0.1"
+kernutil.workspace = true
 smallvec = "1.15"
 slab = { version = "0.4", default-features = false }
 thiserror.workspace = true

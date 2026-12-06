@@ -85,7 +85,10 @@ mod error;
 mod fs;
 #[cfg(feature = "display")]
 mod gpu_irq_work;
-#[cfg(all(feature = "dyn-backend", not(any(test, feature = "host-test"))))]
+#[cfg(all(
+    feature = "dyn-backend",
+    not(any(test, feature = "host-test", target_arch = "riscv32"))
+))]
 pub mod handoff;
 mod interrupt_bootstrap;
 #[cfg(any(feature = "ipi", feature = "wake-ipi", test))]

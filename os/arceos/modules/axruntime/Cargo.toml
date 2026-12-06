@@ -57,7 +57,6 @@ tls = ["ax-hal/tls"]
 
 display = ["paging", "rdrive", "dep:ax-gpu", "ax-driver/gpu"]
 fs = [
-  "paging",
   "rdrive",
   "dep:ax-fs-ng",
   "dep:ax-block",

@@ -70,6 +70,8 @@ pub(super) fn std_build_target_for(target: &str) -> anyhow::Result<StdBuildTarge
         ("aarch64-unknown-linux-musl", "aarch64-linux-musl")
     } else if target.starts_with("riscv64") {
         ("riscv64gc-unknown-linux-musl", "riscv64-linux-musl")
+    } else if target.starts_with("riscv32imafc-") {
+        ("riscv32imafc-unknown-linux-musl", "riscv32-linux-musl")
     } else if target.starts_with("loongarch64-") {
         ("loongarch64-unknown-linux-musl", "loongarch64-linux-musl")
     } else {
@@ -98,6 +100,7 @@ pub(crate) fn std_check_target_for(target: &str) -> Option<super::bare_build::Ca
         "x86_64-unknown-linux-musl"
             | "aarch64-unknown-linux-musl"
             | "riscv64gc-unknown-linux-musl"
+            | "riscv32imafc-unknown-linux-musl"
             | "loongarch64-unknown-linux-musl"
     ) {
         return None;
@@ -172,6 +175,8 @@ pub(super) fn std_c_target_flags(target_name: &str) -> Vec<&'static str> {
         vec!["-mgeneral-regs-only"]
     } else if target_name.starts_with("riscv64") {
         vec!["-march=rv64gc", "-mabi=lp64d", "-mcmodel=medany"]
+    } else if target_name.starts_with("riscv32imafc") {
+        vec!["-march=rv32imafc", "-mabi=ilp32f", "-mcmodel=medany"]
     } else if target_name.starts_with("loongarch64-") {
         vec!["-mabi=lp64s", "-msoft-float"]
     } else {
@@ -254,7 +259,11 @@ fn musl_gcc_include_dir(toolchain_root: &Path, tool_prefix: &str) -> Option<Path
 
 pub(super) fn std_target_json_path(target: &str) -> PathBuf {
     let path = Path::new(TARGET_JSON_ROOT).join(STD_TARGET_DIR);
-    path.join(PIE_TARGET_DIR).join(format!("{target}.json"))
+    if target.starts_with("riscv32") {
+        path.join(format!("{target}.json"))
+    } else {
+        path.join(PIE_TARGET_DIR).join(format!("{target}.json"))
+    }
 }
 
 pub(super) fn pass_std_build_nested_features(
@@ -441,6 +450,17 @@ pub(super) fn std_linker_wrapper_script(
     fake_lib_dir: &Path,
 ) -> anyhow::Result<String> {
     let machine = lld_machine_for_std_target(target)?;
+    let is_static_target = target.starts_with("riscv32");
+    let linker_script_name = if is_static_target {
+        "link.x"
+    } else {
+        "linker.x"
+    };
+    let pie_action = if is_static_target {
+        "return"
+    } else {
+        "append_lld_arg \"-pie\"\n            return"
+    };
     Ok(format!(
         r#"#!/usr/bin/env bash
 set -euo pipefail
@@ -480,8 +500,8 @@ flush_archive_group() {{
 find_linker_script() {{
     local dir
     for dir in "${{link_search_dirs[@]}}"; do
-        if [[ -f "$dir/linker.x" ]]; then
-            printf '%s\n' "$dir/linker.x"
+        if [[ -f "$dir/{}" ]]; then
+            printf '%s\n' "$dir/{}"
             return
         fi
     done
@@ -536,15 +556,13 @@ add_arg() {{
             return
             ;;
         -static-pie)
-            append_lld_arg "-pie"
-            return
+            {}
             ;;
         -static)
             return
             ;;
         -pie)
-            append_lld_arg "-pie"
-            return
+            {}
             ;;
         -no-pie)
             return
@@ -574,7 +592,7 @@ done
 
 linker_script="$(find_linker_script)"
 if [[ -z "$linker_script" ]]; then
-    echo "failed to find linker.x in current linker search dirs for $target_name" >&2
+    echo "failed to find {} in current linker search dirs for $target_name" >&2
     exit 1
 fi
 
@@ -585,6 +603,11 @@ exec rust-lld -flavor gnu "${{lld_args[@]}}"
         shell_single_quote(&fake_lib_dir.display().to_string()),
         shell_single_quote(target),
         machine,
+        linker_script_name,
+        linker_script_name,
+        pie_action,
+        pie_action,
+        linker_script_name,
     ))
 }
 
@@ -595,6 +618,8 @@ pub(super) fn lld_machine_for_std_target(target: &str) -> anyhow::Result<&'stati
         Ok("aarch64elf")
     } else if target.starts_with("riscv64") {
         Ok("elf64lriscv")
+    } else if target.starts_with("riscv32") {
+        Ok("elf32lriscv")
     } else if target.starts_with("loongarch64-") {
         Ok("elf64loongarch")
     } else {

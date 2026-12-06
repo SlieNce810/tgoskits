@@ -23,6 +23,7 @@ bitflags = "2.10"
 dma-api = { workspace = true }
 heapless.workspace = true
 irq-framework = { workspace = true }
+kernutil.workspace = true
 log = { workspace = true }
 miniz_oxide = { version = "0.9.1", default-features = false, features = ["with-alloc"] }
 lru = "0.16"

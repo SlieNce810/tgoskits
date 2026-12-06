@@ -8,6 +8,7 @@ publish = false
 [features]
 default = ["arceos"]
 arceos = ["dep:ax-std", "ax-std/arceos"]
+arceos-nommu = ["dep:ax-std", "ax-std/arceos-core"]
 loong-efi-cmdline-smoke = ["cmdline-smoke", "ax-std/efi", "dep:someboot"]
 loong-efi-initramfs-smoke = ["loong-efi-cmdline-smoke", "initramfs-smoke"]
 loong-efi-smoke = ["initramfs-smoke", "ax-std/efi", "dep:someboot", "dep:ax-alloc"]
@@ -17,7 +18,7 @@ boot-resources-smoke = ["arceos", "ax-std/efi", "dep:someboot"]
 block-root-smoke = ["initramfs-smoke", "ax-std/ext4fs", "ax-std/nvme"]
 
 [dependencies]
-ax-std = { workspace = true, optional = true, features = ["default"] }
+ax-std = { workspace = true, optional = true, default-features = false }
 ax-hal = { workspace = true, optional = true }
 ax-fs-ng = { workspace = true, optional = true }
 

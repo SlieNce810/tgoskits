@@ -37,6 +37,12 @@ mod fallback {
     unsafe impl Send for AtomicU64 {}
     unsafe impl Sync for AtomicU64 {}
 
+    impl Default for AtomicU64 {
+        fn default() -> Self {
+            Self::new(0)
+        }
+    }
+
     impl AtomicU64 {
         pub const fn new(value: u64) -> Self {
             Self {
@@ -264,6 +270,12 @@ mod fallback {
 
     unsafe impl Send for AtomicI64 {}
     unsafe impl Sync for AtomicI64 {}
+
+    impl Default for AtomicI64 {
+        fn default() -> Self {
+            Self::new(0)
+        }
+    }
 
     impl AtomicI64 {
         pub const fn new(value: i64) -> Self {

@@ -21,7 +21,7 @@ pub mod handoff;
 
 cfg_select! {
     target_arch = "riscv32" => {
-        #[cfg(target_os = "none")]
+        #[cfg(any(target_os = "none", target_env = "musl"))]
         core::arch::global_asm!(include_str!("arch/riscv32/entry.S"));
     }
     not(target_os = "uefi") => {

@@ -146,6 +146,7 @@ fn static_tls_offset() -> usize {
         0
     } else if cfg!(any(
         target_arch = "aarch64",
+        target_arch = "riscv32",
         target_arch = "riscv64",
         target_arch = "loongarch64"
     )) {
@@ -160,6 +161,7 @@ fn tp_offset() -> usize {
         static_tls_size()
     } else if cfg!(any(
         target_arch = "aarch64",
+        target_arch = "riscv32",
         target_arch = "riscv64",
         target_arch = "loongarch64"
     )) {
@@ -174,6 +176,7 @@ fn tls_area_size() -> usize {
         static_tls_size() + TCB_SIZE
     } else if cfg!(any(
         target_arch = "aarch64",
+        target_arch = "riscv32",
         target_arch = "riscv64",
         target_arch = "loongarch64"
     )) {

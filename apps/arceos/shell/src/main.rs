@@ -1,4 +1,4 @@
-#[cfg(feature = "arceos")]
+#[cfg(any(feature = "arceos", feature = "arceos-nommu"))]
 use ax_std as _;
 
 mod cmd;
@@ -53,6 +53,7 @@ fn main() {
             BS | DL => {
                 if cursor > 0 {
                     stdout.write_all(&[BS, SPACE, BS]).unwrap();
+                    stdout.flush().unwrap();
                     cursor -= 1;
                 }
             }
@@ -60,6 +61,7 @@ fn main() {
             c => {
                 if cursor < MAX_CMD_LEN - 1 {
                     stdout.write_all(&[c]).unwrap();
+                    stdout.flush().unwrap();
                     cursor += 1;
                 }
             }

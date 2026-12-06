@@ -19,7 +19,7 @@ use alloc::{
 };
 use core::{
     num::NonZeroUsize,
-    sync::atomic::{AtomicBool, AtomicU64, Ordering},
+    sync::atomic::{AtomicBool, Ordering},
 };
 
 use ax_io::prelude::*;
@@ -29,6 +29,7 @@ use axfs_ng_vfs::{
     FileNode, FileRangeOperation, FilesystemCapabilities, FilesystemId, InodeId, Location,
     VfsError, VfsResult,
 };
+use kernutil::atomic::AtomicU64;
 use pages::CachedPages;
 pub(crate) use prefetch::start_background_readahead;
 use readahead::ReadAheadState;

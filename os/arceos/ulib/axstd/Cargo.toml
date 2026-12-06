@@ -23,7 +23,8 @@ default = ["alloc", "tls", "fd", "dyn-backend", "dtb", "rdrive"]
 
 # Baseline required by every ArceOS Rust application. Applications enable this
 # through their own `arceos` feature instead of axbuild completing it at runtime.
-arceos = ["paging", "std-compat", "smp", "dyn-backend", "dtb", "rdrive"]
+arceos-core = ["alloc", "tls", "fd", "std-compat", "rdrive"]
+arceos = ["arceos-core", "paging", "smp", "dyn-backend", "dtb"]
 freestanding = ["alloc"]
 dyn-backend = ["ax-runtime/dyn-backend"]
 esp-idf = ["ax-runtime/esp-idf"]
@@ -149,6 +150,7 @@ ax-lazyinit.workspace = true
 ax-percpu.workspace = true
 ax-posix-api = { workspace = true, optional = true }
 ax-runtime = { workspace = true, default-features = false }
+kernutil.workspace = true
 libc = { workspace = true, optional = true }
 syscalls = { workspace = true, optional = true }
 thiserror.workspace = true
