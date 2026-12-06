@@ -24,6 +24,18 @@ impl Peripherals {
         }
     }
 
+    /// Waits until all queued bytes have drained from the UART0 TX FIFO.
+    pub fn console_flush(&self) {
+        let _guard = UART_TX_LOCK.lock();
+        let uart = self.window(regs::UART0_BASE, regs::UART0_SIZE);
+        while ((uart.read::<u32>(regs::UART_STATUS_OFFSET) >> regs::UART_TXFIFO_CNT_SHIFT)
+            & regs::UART_TXFIFO_CNT_MASK)
+            != 0
+        {
+            core::hint::spin_loop();
+        }
+    }
+
     /// Reads any immediately available bytes from the UART0 RX FIFO without blocking.
     pub fn console_read_bytes(&self, out: &mut [u8]) -> usize {
         let uart = self.window(regs::UART0_BASE, regs::UART0_SIZE);

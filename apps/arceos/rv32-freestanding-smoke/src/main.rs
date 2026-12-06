@@ -57,6 +57,9 @@ fn main() {
     #[cfg(feature = "smp")]
     run_smp_smoke();
 
+    #[cfg(all(feature = "esp32p4", target_arch = "riscv32"))]
+    run_esp32p4_phase5_smoke();
+
     println!("allocator=TLSF");
     println!("RV32_TLSF_SMOKE_OK");
     ax_std::process::exit(0);
@@ -172,4 +175,139 @@ fn run_fpu_smoke() {
         handle.join().expect("RV32 FPU worker thread panicked");
     }
     println!("RV32_FPU_SMOKE_OK");
+}
+
+#[cfg(all(feature = "esp32p4", target_arch = "riscv32"))]
+fn run_esp32p4_phase5_smoke() {
+    // 1. Verify chip revision and 400 MHz (rev3+) / 360 MHz (rev<3) CPLL clock upscale.
+    let rev = somehal::arch::chip_revision();
+    let measured_mhz = somehal::arch::measure_cpu_freq_mhz();
+    let expected_mhz = rev.rated_cpll_mhz();
+    println!(
+        "RV32_CHIP_REV={}.{} RV32_CPU_FREQ_MHZ={measured_mhz}",
+        rev.major, rev.minor
+    );
+    assert!(
+        measured_mhz + 15 >= expected_mhz && measured_mhz <= expected_mhz + 15,
+        "unexpected ESP32-P4 CPU frequency: {measured_mhz} MHz (expected ~{expected_mhz} MHz)"
+    );
+
+    // 2. Verify nommu hardware non-cacheable DMA alias + cache flush/invalidate round-trip.
+    let page = axklib::klib::dma_alloc_pages(u32::MAX as u64, 1, 4096)
+        .expect("allocate 4 KiB DMA test page");
+    let cached_ptr = page.as_ptr().cast::<u32>();
+    // SAFETY: `page` is a freshly allocated exclusive 4 KiB page.
+    unsafe {
+        cached_ptr.write_volatile(0xCAFE_BABE);
+        cached_ptr.add(1).write_volatile(0x1234_5678);
+    }
+
+    let alias = match axklib::mem::map_dma_coherent_uncached(page, 4096) {
+        axklib::DmaCoherentMappingOutcome::Mapped(ptr) => ptr,
+        other => panic!("expected hardware uncached DMA alias, got {other:?}"),
+    };
+    assert_eq!(
+        alias.as_ptr() as usize,
+        page.as_ptr() as usize + 0x4000_0000,
+        "uncached DMA alias must apply ESP32-P4 +0x4000_0000 offset"
+    );
+    assert_eq!(
+        axklib::mem::virt_to_phys(axklib::VirtAddr::from_usize(alias.as_ptr() as usize)),
+        axklib::mem::virt_to_phys(axklib::VirtAddr::from_usize(page.as_ptr() as usize)),
+        "virt_to_phys must translate uncached alias back to cached physical address"
+    );
+
+    let uncached_ptr = alias.as_ptr().cast::<u32>();
+    // SAFETY: `alias` maps the same exclusive 4 KiB page through ESP32-P4's non-cacheable window.
+    unsafe {
+        assert_eq!(uncached_ptr.read_volatile(), 0xCAFE_BABE);
+        assert_eq!(uncached_ptr.add(1).read_volatile(), 0x1234_5678);
+        uncached_ptr.write_volatile(0xDEAD_BEEF);
+        uncached_ptr.add(1).write_volatile(0xA5A5_5A5A);
+    }
+    axklib::mem::unmap_dma_coherent(alias, 4096).expect("unmap coherent DMA alias");
+    // SAFETY: After unmapping, the cached view must see the uncached writes via D-cache invalidation.
+    unsafe {
+        assert_eq!(cached_ptr.read_volatile(), 0xDEAD_BEEF);
+        assert_eq!(cached_ptr.add(1).read_volatile(), 0xA5A5_5A5A);
+    }
+    axklib::klib::dma_dealloc_pages(page, 1);
+    println!("RV32_DMA_ALIAS_OK");
+
+    // 3. Verify ASSIST_DEBUG hardware stack-pointer spill detector without raising a fatal trap.
+    let (spill_raw, spill_pc) = {
+        let prev_mstatus: usize;
+        let core_id: usize;
+        let cur_sp: usize;
+        // SAFETY: Brief local IRQ-masked window on the current M-mode hart to
+        // keep SP stable on one core while exercising ASSIST_DEBUG status capture.
+        unsafe {
+            core::arch::asm!(
+                "csrrci {mstatus}, mstatus, 8",
+                "csrr {hart}, mhartid",
+                "mv {sp_out}, sp",
+                mstatus = out(reg) prev_mstatus,
+                hart = out(reg) core_id,
+                sp_out = out(reg) cur_sp,
+                options(nomem, nostack),
+            );
+        }
+        somehal::arch::enable_stack_guard(core_id, cur_sp + 64, cur_sp + 128, false);
+        // SAFETY: Symmetric 16-byte SP adjustment triggers SP_SPILL_MIN without modifying memory.
+        unsafe {
+            core::arch::asm!("addi sp, sp, -16", "nop", "addi sp, sp, 16", options(nomem),);
+        }
+        let raw = somehal::arch::stack_guard_raw_status(core_id);
+        let pc = somehal::arch::stack_guard_pc(core_id);
+        somehal::arch::disable_stack_guard(core_id);
+        // SAFETY: Restore previous local interrupt enable bit (`MIE`, bit 3).
+        unsafe {
+            if (prev_mstatus & 0x8) != 0 {
+                core::arch::asm!("csrsi mstatus, 8", options(nomem, nostack));
+            }
+        }
+        (raw, pc)
+    };
+    assert_ne!(
+        spill_raw & (1 << 8),
+        0,
+        "ASSIST_DEBUG failed to latch SP_SPILL_MIN (raw={spill_raw:#x})"
+    );
+    assert_ne!(
+        spill_pc, 0,
+        "ASSIST_DEBUG failed to capture offending SP_PC"
+    );
+    println!("RV32_STACK_GUARD_OK");
+
+    // 4. Verify external PSRAM capacity, bandwidth mapping, and 2 MiB heap allocation when enabled.
+    if let Some(info) = somehal::arch::psram_info() {
+        let mb = info.size_bytes / (1024 * 1024);
+        println!(
+            "RV32_PSRAM_MB={mb} RV32_PSRAM_MHZ={} RV32_PSRAM_DQS=phase{}_dl{}_{}",
+            info.freq_mhz, info.dqs_phase, info.delayline.0, info.delayline.1
+        );
+        assert!(
+            info.size_bytes >= 16 * 1024 * 1024,
+            "expected at least 16 MiB PSRAM, got {} bytes",
+            info.size_bytes
+        );
+
+        // Allocate a 2 MiB vector (exceeds 444 KiB HP SRAM, proving PSRAM backs TLSF).
+        const WORDS: usize = 512 * 1024;
+        let mut big = Vec::with_capacity(WORDS);
+        for i in 0..WORDS {
+            big.push((i as u32).wrapping_mul(0x9e37_79b9) ^ 0x55aa_33cc);
+        }
+        let base_addr = big.as_ptr() as usize;
+        assert!(
+            (0x4800_0000..0x4C00_0000).contains(&base_addr),
+            "expected 2 MiB allocation in PSRAM window, got {base_addr:#x}"
+        );
+        for step in (0..WORDS).step_by(257) {
+            let expected = (step as u32).wrapping_mul(0x9e37_79b9) ^ 0x55aa_33cc;
+            assert_eq!(big[step], expected, "PSRAM data mismatch at word {step}");
+        }
+        drop(big);
+        println!("RV32_PSRAM_SMOKE_OK");
+    }
 }

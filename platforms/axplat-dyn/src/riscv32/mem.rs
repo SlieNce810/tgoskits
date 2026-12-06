@@ -51,14 +51,18 @@ impl ax_plat::mem::MemIf for Machine {
     }
 
     fn virt_to_phys(addr: VirtAddr) -> PhysAddr {
-        PhysAddr::from_usize(addr.as_usize())
+        let raw = addr.as_usize();
+        PhysAddr::from_usize(somehal::arch::cache::from_non_cacheable_alias(raw).unwrap_or(raw))
     }
 
     fn virtual_address_space() -> Result<VirtualAddressSpaceLayout, VirtualAddressSpaceError> {
-        let (start, size) = Self::phys_ram_ranges()[0];
+        let ranges = Self::phys_ram_ranges();
+        let start = ranges[0].0;
+        let last = ranges[ranges.len() - 1];
+        let end = last.0 + last.1;
         VirtualAddressSpaceLayout::try_new(
             VirtAddrRange::from_start_size(0.into(), 0),
-            VirtAddrRange::from_start_size(start.into(), size),
+            VirtAddrRange::from_start_size(start.into(), end - start),
         )
     }
 
@@ -75,11 +79,20 @@ impl ax_plat::mem::MemIf for Machine {
         }
     }
 
-    fn dma_coherent_before_map_uncached(_addr: VirtAddr, _size: usize) {
+    fn dma_coherent_alias(paddr: PhysAddr, size: usize) -> Option<VirtAddr> {
+        somehal::arch::cache::to_non_cacheable_alias(paddr.as_usize(), size)
+            .map(VirtAddr::from_usize)
+    }
+
+    fn dma_coherent_before_map_uncached(addr: VirtAddr, size: usize) {
+        let cached = Self::virt_to_phys(addr).as_usize();
+        somehal::arch::cache::dcache_clean_invalidate(cached, size);
         ax_cpu::barrier::data_fence();
     }
 
-    fn dma_coherent_before_unmap_uncached(_addr: VirtAddr, _size: usize) {
+    fn dma_coherent_before_unmap_uncached(addr: VirtAddr, size: usize) {
+        let cached = Self::virt_to_phys(addr).as_usize();
+        somehal::arch::cache::dcache_invalidate(cached, size);
         ax_cpu::barrier::data_fence();
     }
 

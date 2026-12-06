@@ -92,6 +92,36 @@ impl Peripherals {
     }
 }
 
+/// Converts a cached HP SRAM or PSRAM range `[addr, addr + size)` to its
+/// ESP32-P4 hardware non-cacheable alias (`addr + 0x4000_0000`).
+pub const fn to_non_cacheable_alias(addr: usize, size: usize) -> Option<usize> {
+    if size == 0 {
+        return None;
+    }
+    let Some(end) = addr.checked_add(size) else {
+        return None;
+    };
+    let in_sram = addr >= regs::HP_SRAM_CACHED_START && end <= regs::HP_SRAM_CACHED_END;
+    let in_psram = addr >= regs::PSRAM_CACHED_START && end <= regs::PSRAM_CACHED_END;
+    if in_sram || in_psram {
+        addr.checked_add(regs::NON_CACHEABLE_OFFSET)
+    } else {
+        None
+    }
+}
+
+/// Converts a non-cacheable HP SRAM or PSRAM alias address back to its cached
+/// physical address (`addr - 0x4000_0000`).
+pub const fn from_non_cacheable_alias(addr: usize) -> Option<usize> {
+    let in_sram = addr >= regs::HP_SRAM_UNCACHED_START && addr < regs::HP_SRAM_UNCACHED_END;
+    let in_psram = addr >= regs::PSRAM_UNCACHED_START && addr < regs::PSRAM_UNCACHED_END;
+    if in_sram || in_psram {
+        addr.checked_sub(regs::NON_CACHEABLE_OFFSET)
+    } else {
+        None
+    }
+}
+
 /// Selects the cache levels that may hold lines for `[start, end)`.
 const fn cache_map_for_range(start: usize, end: usize) -> u32 {
     if start >= regs::PSRAM_CACHED_START && end <= regs::PSRAM_CACHED_END {
@@ -118,5 +148,22 @@ mod tests {
             regs::CACHE_MAP_L1_DCACHE | regs::CACHE_MAP_L2_CACHE
         );
         assert_eq!(cache_map_for_range(0x500C_A000, 0x500C_A100), 0);
+    }
+
+    #[test]
+    fn non_cacheable_alias_round_trips_sram_and_psram_only() {
+        assert_eq!(
+            to_non_cacheable_alias(0x4FF4_0000, 0x1000),
+            Some(0x8FF4_0000)
+        );
+        assert_eq!(
+            to_non_cacheable_alias(0x4800_0000, 0x2000),
+            Some(0x8800_0000)
+        );
+        assert_eq!(to_non_cacheable_alias(0x500C_A000, 0x100), None);
+        assert_eq!(to_non_cacheable_alias(0x4FF4_0000, 0), None);
+        assert_eq!(from_non_cacheable_alias(0x8FF4_0123), Some(0x4FF4_0123));
+        assert_eq!(from_non_cacheable_alias(0x8801_0000), Some(0x4801_0000));
+        assert_eq!(from_non_cacheable_alias(0x4FF4_0000), None);
     }
 }

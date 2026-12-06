@@ -411,6 +411,10 @@ impl MemIf for Memory {
 
     fn dcache_range(_op: DCacheOp, _addr: VirtAddr, _size: usize) {}
 
+    fn dma_coherent_alias(_paddr: PhysAddr, _size: usize) -> Option<VirtAddr> {
+        None
+    }
+
     fn dma_coherent_before_map_uncached(_addr: VirtAddr, _size: usize) {}
 
     fn dma_coherent_before_unmap_uncached(_addr: VirtAddr, _size: usize) {}

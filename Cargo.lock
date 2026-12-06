@@ -7472,7 +7472,9 @@ name = "rv32-freestanding-smoke"
 version = "0.1.0"
 dependencies = [
  "ax-std",
+ "axklib",
  "kernutil",
+ "somehal",
 ]
 
 [[package]]

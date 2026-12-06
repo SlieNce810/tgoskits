@@ -64,6 +64,8 @@ impl ax_plat::console::ConsoleIf for Machine {
 extern "C" fn __someboot_main() -> ! {
     // Disarm boot-active watchdogs before any lengthy runtime initialization.
     somehal::arch::early_disable_watchdogs();
+    // Enable branch prediction, PMA memory map protection, and 400 MHz CPLL clock.
+    somehal::arch::early_cpu_and_clock_init();
 
     let base = &raw mut __percpu_base;
     let stride = (&raw const __percpu_stride_end).addr() - base.addr();
@@ -77,6 +79,7 @@ extern "C" fn __someboot_main() -> ! {
     // SAFETY: The primary hart owns the boot console and its reserved hardware.
     unsafe { somehal::console::init() };
     ax_cpu::boot::init_clic_trap();
+    somehal::arch::early_psram_init();
     ax_plat::call_main(0, 0)
 }
 
@@ -85,6 +88,7 @@ extern "C" fn __someboot_secondary_main() -> ! {
     #[cfg(feature = "smp")]
     {
         somehal::smp::clear_core1_boot_addr();
+        somehal::arch::early_secondary_cpu_init();
         let cpu_id = somehal::smp::current_core_id();
         // SAFETY: Hart 1 runs offline with local interrupts masked; the primary
         // hart froze the per-CPU layout before releasing Core 1.

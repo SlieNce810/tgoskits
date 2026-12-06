@@ -55,3 +55,30 @@ pub(super) static ESP32P4_DEVKIT_FPU: ArceosPreset = ArceosPreset {
     freestanding: true,
     app_c: None,
 };
+
+pub(super) static ESP32P4_DEVKIT_FULL: ArceosPreset = ArceosPreset {
+    name: "esp32p4-devkit-full",
+    common: CommonPreset::new(
+        &boards::ESP32P4_DEVKIT_FULL,
+        CommonDefaults {
+            log: LogLevel::Info,
+            max_cpu_num: Some(2),
+            runtime: RuntimeOptions {
+                task_stack_size: Some(32 * 1024),
+                thread_capacity: Some(64),
+                kernel_thread_stack_size: Some(32 * 1024),
+                ..CommonDefaults::DEFAULT.runtime
+            },
+        },
+    )
+    .with_feature_sets(&[&["esp32p4", "fp-simd"]])
+    .with_env(&[
+        ("AX_BOARD", "esp32p4-devkit-full"),
+        ("AX_PLATFORM_CRATE", "axplat_dyn"),
+        ("CARGO_PROFILE_RELEASE_OPT_LEVEL", "z"),
+    ]),
+    package: "rv32-freestanding-smoke",
+    to_bin: false,
+    freestanding: true,
+    app_c: None,
+};

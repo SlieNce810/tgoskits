@@ -9,6 +9,10 @@ fn main() {
             return;
         };
         println!("cargo:rustc-env=AX_BOARD_MODEL={}", board.model);
+        println!(
+            "cargo:rustc-env=AX_BOARD_PSRAM={}",
+            if board.enable_psram { "1" } else { "0" }
+        );
         board.linker_script
     } else {
         ld

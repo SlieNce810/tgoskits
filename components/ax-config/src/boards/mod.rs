@@ -33,7 +33,7 @@ mod visionfive2;
 
 pub use aka_00_sg2002::AKA_00_SG2002;
 pub use asus_nuc15crh_x86_64::ASUS_NUC15CRH_X86_64;
-pub use esp32p4_devkit::{ESP32P4_DEVKIT, ESP32P4_DEVKIT_FPU};
+pub use esp32p4_devkit::{ESP32P4_DEVKIT, ESP32P4_DEVKIT_FPU, ESP32P4_DEVKIT_FULL};
 pub use jl_lsgd2k10::JL_LSGD2K10;
 pub use k230_canmv::K230_CANMV;
 pub use licheerv_nano_sg2002::LICHEERV_NANO_SG2002;
@@ -55,6 +55,7 @@ pub use visionfive2::VISIONFIVE2;
 pub struct StaticBoard {
     pub model: &'static str,
     pub linker_script: &'static str,
+    pub enable_psram: bool,
 }
 
 /// Loads the build profile's static board resources and tracks changes for Cargo.
@@ -65,6 +66,7 @@ pub fn load_static_board() -> Result<Option<&'static StaticBoard>, ConfigError> 
         Some(id) if id == ESP32P4_DEVKIT.id || id == ESP32P4_DEVKIT_FPU.id => {
             Ok(Some(&esp32p4_devkit::RESOURCES))
         }
+        Some(id) if id == ESP32P4_DEVKIT_FULL.id => Ok(Some(&esp32p4_devkit::FULL_RESOURCES)),
         Some(id) => Err(ConfigError::invalid(
             "AX_BOARD",
             id,

@@ -37,6 +37,8 @@ pub const INTMTX_SRC_SYSTIMER_TARGET2: usize = 55;
 pub const INTMTX_SRC_CPU_FROM_CPU_0: usize = 79;
 /// Interrupt Matrix source index for CPU-to-CPU software interrupt 1.
 pub const INTMTX_SRC_CPU_FROM_CPU_1: usize = 80;
+/// Interrupt Matrix source index for ASSIST_DEBUG / CPU bus monitor.
+pub const INTMTX_SRC_ASSIST_DEBUG: usize = 127;
 
 /// UART0 register base (wired to USB-UART bridge on ESP32-P4 DevKit).
 pub const UART0_BASE: usize = 0x500C_A000;
@@ -88,23 +90,57 @@ pub const SYSTIMER_TARGET2_WORK_EN: u32 = 1 << 22;
 pub const SYSTIMER_UNIT0_UPDATE: u32 = 1 << 30;
 pub const SYSTIMER_UNIT0_VALUE_VALID: u32 = 1 << 29;
 
-/// HP System register base (cross-core interrupts and stall status).
+/// HP System register base (cross-core interrupts, stall status, and error response).
 pub const HP_SYS_BASE: usize = 0x500E_5000;
-pub const HP_SYS_SIZE: usize = 0x100;
+pub const HP_SYS_SIZE: usize = 0x200;
 pub const HP_SYS_CPU_INT_FROM_CPU_0_OFFSET: usize = 0x10;
 pub const HP_SYS_CPU_INT_FROM_CPU_1_OFFSET: usize = 0x14;
 pub const HP_SYS_CPU_CORESTALLED_ST_OFFSET: usize = 0x64;
 pub const HP_SYS_CORE1_CORESTALLED_ST: u32 = 1 << 1;
+pub const HP_SYS_CORE_ERR_RESP_DIS_OFFSET: usize = 0x1a4;
+pub const HP_SYS_CORE_ERR_RESP_DIS_ALL: u32 = 0x7;
 
 /// HP System Clock & Reset register base.
 pub const HP_SYS_CLKRST_BASE: usize = 0x500E_6000;
 pub const HP_SYS_CLKRST_SIZE: usize = 0x100;
+pub const HP_SYS_CLKRST_ROOT_CLK_CTRL0_OFFSET: usize = 0x04;
+pub const HP_SYS_CLKRST_SOC_CLK_DIV_UPDATE: u32 = 1 << 4;
+pub const HP_SYS_CLKRST_CPU_CLK_DIV_NUM_SHIFT: u32 = 5;
+pub const HP_SYS_CLKRST_CPU_CLK_DIV_NUM_MASK: u32 = 0xff << HP_SYS_CLKRST_CPU_CLK_DIV_NUM_SHIFT;
+pub const HP_SYS_CLKRST_CPU_CLK_DIV_NUMERATOR_SHIFT: u32 = 13;
+pub const HP_SYS_CLKRST_CPU_CLK_DIV_NUMERATOR_MASK: u32 =
+    0xff << HP_SYS_CLKRST_CPU_CLK_DIV_NUMERATOR_SHIFT;
+pub const HP_SYS_CLKRST_CPU_CLK_DIV_DENOMINATOR_SHIFT: u32 = 21;
+pub const HP_SYS_CLKRST_CPU_CLK_DIV_DENOMINATOR_MASK: u32 =
+    0xff << HP_SYS_CLKRST_CPU_CLK_DIV_DENOMINATOR_SHIFT;
+pub const HP_SYS_CLKRST_ROOT_CLK_CTRL1_OFFSET: usize = 0x08;
+pub const HP_SYS_CLKRST_MEM_CLK_DIV_NUM_SHIFT: u32 = 0;
+pub const HP_SYS_CLKRST_MEM_CLK_DIV_NUM_MASK: u32 = 0xff << HP_SYS_CLKRST_MEM_CLK_DIV_NUM_SHIFT;
+pub const HP_SYS_CLKRST_SYS_CLK_DIV_NUM_SHIFT: u32 = 24;
+pub const HP_SYS_CLKRST_SYS_CLK_DIV_NUM_MASK: u32 = 0xff << HP_SYS_CLKRST_SYS_CLK_DIV_NUM_SHIFT;
+pub const HP_SYS_CLKRST_ROOT_CLK_CTRL2_OFFSET: usize = 0x0c;
+pub const HP_SYS_CLKRST_APB_CLK_DIV_NUM_SHIFT: u32 = 16;
+pub const HP_SYS_CLKRST_APB_CLK_DIV_NUM_MASK: u32 = 0xff << HP_SYS_CLKRST_APB_CLK_DIV_NUM_SHIFT;
 pub const HP_SYS_CLKRST_SOC_CLK_CTRL0_OFFSET: usize = 0x14;
 pub const HP_SYS_CLKRST_CORE1_CPU_CLK_EN: u32 = 1 << 4;
+pub const HP_SYS_CLKRST_PSRAM_SYS_CLK_EN: u32 = 1 << 31;
 pub const HP_SYS_CLKRST_SOC_CLK_CTRL2_OFFSET: usize = 0x1c;
+pub const HP_SYS_CLKRST_PERI_CLK_CTRL00_OFFSET: usize = 0x30;
+pub const HP_SYS_CLKRST_PSRAM_CLK_SRC_SEL_SHIFT: u32 = 12;
+pub const HP_SYS_CLKRST_PSRAM_CLK_SRC_SEL_MASK: u32 = 0x3 << HP_SYS_CLKRST_PSRAM_CLK_SRC_SEL_SHIFT;
+pub const HP_SYS_CLKRST_PSRAM_PLL_CLK_EN: u32 = 1 << 14;
+pub const HP_SYS_CLKRST_PSRAM_CORE_CLK_EN: u32 = 1 << 15;
+pub const HP_SYS_CLKRST_PSRAM_CORE_CLK_DIV_NUM_SHIFT: u32 = 16;
+pub const HP_SYS_CLKRST_PSRAM_CORE_CLK_DIV_NUM_MASK: u32 =
+    0xff << HP_SYS_CLKRST_PSRAM_CORE_CLK_DIV_NUM_SHIFT;
 pub const HP_SYS_CLKRST_PERI_CLK_CTRL21_OFFSET: usize = 0x98;
+pub const HP_SYS_CLKRST_ANA_PLL_CTRL0_OFFSET: usize = 0xbc;
+pub const HP_SYS_CLKRST_MSPI_CAL_END: u32 = 1 << 8;
+pub const HP_SYS_CLKRST_MSPI_CAL_STOP: u32 = 1 << 9;
 pub const HP_SYS_CLKRST_HP_RST_EN0_OFFSET: usize = 0xc0;
 pub const HP_SYS_CLKRST_RST_EN_CORE1_GLOBAL: u32 = 1 << 8;
+pub const HP_SYS_CLKRST_RST_EN_DUAL_MSPI_AXI: u32 = 1 << 23;
+pub const HP_SYS_CLKRST_RST_EN_DUAL_MSPI_APB: u32 = 1 << 25;
 pub const HP_SYS_CLKRST_CPU_WAITI_CTRL0_OFFSET: usize = 0xf4;
 pub const HP_SYS_CLKRST_CORE1_WAITI_ICG_EN: u32 = 1 << 1;
 pub const HP_SYS_CLKRST_SYSTIMER_APB_CLK_EN: u32 = 1 << 23;
@@ -119,14 +155,65 @@ pub const LP_SYS_BOOT_ADDR_HP_CORE1_OFFSET: usize = 0x164;
 /// LP Clock & Reset register base.
 pub const LP_CLKRST_BASE: usize = 0x5011_1000;
 pub const LP_CLKRST_SIZE: usize = 0x100;
+pub const LP_CLKRST_HP_CLK_CTRL_OFFSET: usize = 0x40;
+pub const LP_CLKRST_HP_ROOT_CLK_SRC_SEL_MASK: u32 = 0x3;
+pub const LP_CLKRST_HP_ROOT_CLK_SRC_XTAL: u32 = 0;
+pub const LP_CLKRST_HP_ROOT_CLK_SRC_CPLL: u32 = 1;
+pub const LP_CLKRST_HP_MPLL_500M_CLK_EN: u32 = 1 << 28;
 
-/// PMU register base (CPU software stall control).
+/// PMU register base (CPU software stall, external LDOs, and RF/MSPI power control).
 pub const PMU_BASE: usize = 0x5011_5000;
 pub const PMU_SIZE: usize = 0x300;
+pub const PMU_RF_PWC_OFFSET: usize = 0x15c;
+pub const PMU_MSPI_PHY_XPD: u32 = 1 << 24;
+/// Internal LDO VO2 (`ldo_unit = 1`, `ext_ldo[3]` = `P1_0P1A`) powering PSRAM + MPLL.
+pub const PMU_EXT_LDO_VO2_OFFSET: usize = 0x1d0;
+pub const PMU_EXT_LDO_VO2_ANA_OFFSET: usize = 0x1d4;
+pub const PMU_EXT_LDO_FORCE_TIEH_SEL: u32 = 1 << 7;
+pub const PMU_EXT_LDO_XPD: u32 = 1 << 8;
+pub const PMU_EXT_LDO_TIEH_SEL_MASK: u32 = 0x7 << 9;
+pub const PMU_EXT_LDO_TIEH: u32 = 1 << 14;
+pub const PMU_EXT_LDO_ANA_MUL_SHIFT: u32 = 23;
+pub const PMU_EXT_LDO_ANA_MUL_MASK: u32 = 0x7 << PMU_EXT_LDO_ANA_MUL_SHIFT;
+pub const PMU_EXT_LDO_ANA_EN_VDET: u32 = 1 << 26;
+pub const PMU_EXT_LDO_ANA_DREF_SHIFT: u32 = 28;
+pub const PMU_EXT_LDO_ANA_DREF_MASK: u32 = 0xf << PMU_EXT_LDO_ANA_DREF_SHIFT;
 pub const PMU_CPU_SW_STALL_OFFSET: usize = 0x200;
 pub const PMU_HPCORE1_STALL_SHIFT: u32 = 16;
 pub const PMU_HPCORE1_STALL_MASK: u32 = 0xff << PMU_HPCORE1_STALL_SHIFT;
 pub const PMU_STALL_CODE_UNSTALL: u32 = 0xff;
+
+/// eFuse controller register base (chip wafer revision and LDO calibration).
+pub const EFUSE_BASE: usize = 0x5012_D000;
+pub const EFUSE_SIZE: usize = 0x200;
+pub const EFUSE_RD_MAC_SYS_2_OFFSET: usize = 0x4c;
+pub const EFUSE_RD_MAC_SYS_3_OFFSET: usize = 0x50;
+pub const EFUSE_WAFER_VERSION_MINOR_MASK: u32 = 0x0f;
+pub const EFUSE_WAFER_VERSION_MAJOR_LO_SHIFT: u32 = 4;
+pub const EFUSE_WAFER_VERSION_MAJOR_LO_MASK: u32 = 0x03;
+pub const EFUSE_WAFER_VERSION_MAJOR_HI_SHIFT: u32 = 23;
+pub const EFUSE_LDO_VO2_DREF_SHIFT: u32 = 28;
+pub const EFUSE_LDO_VO2_DREF_MASK: u32 = 0x0f;
+pub const EFUSE_LDO_VO2_MUL_SHIFT: u32 = 3;
+pub const EFUSE_LDO_VO2_MUL_MASK: u32 = 0x07;
+
+/// ASSIST_DEBUG / CPU bus monitor register base (hardware stack guard).
+pub const ASSIST_DEBUG_BASE: usize = 0x3FF0_6000;
+pub const ASSIST_DEBUG_SIZE: usize = 0x200;
+pub const ASSIST_DEBUG_CORE_STRIDE: usize = 0x80;
+pub const ASSIST_DEBUG_INTR_ENA_OFFSET: usize = 0x00;
+pub const ASSIST_DEBUG_INTR_RAW_OFFSET: usize = 0x04;
+pub const ASSIST_DEBUG_INTR_RLS_OFFSET: usize = 0x08;
+pub const ASSIST_DEBUG_INTR_CLR_OFFSET: usize = 0x0c;
+pub const ASSIST_DEBUG_SP_MIN_OFFSET: usize = 0x38;
+pub const ASSIST_DEBUG_SP_MAX_OFFSET: usize = 0x3c;
+pub const ASSIST_DEBUG_SP_PC_OFFSET: usize = 0x40;
+pub const ASSIST_DEBUG_RCD_EN_OFFSET: usize = 0x44;
+pub const ASSIST_DEBUG_SP_SPILL_MIN: u32 = 1 << 8;
+pub const ASSIST_DEBUG_SP_SPILL_MAX: u32 = 1 << 9;
+pub const ASSIST_DEBUG_SP_SPILL_BOTH: u32 = ASSIST_DEBUG_SP_SPILL_MIN | ASSIST_DEBUG_SP_SPILL_MAX;
+pub const ASSIST_DEBUG_RCD_RECORDEN: u32 = 1 << 0;
+pub const ASSIST_DEBUG_RCD_PDEBUGEN: u32 = 1 << 1;
 
 /// LP Watchdog & Super Watchdog register base.
 pub const LP_WDT_BASE: usize = 0x5011_6000;
@@ -167,3 +254,135 @@ pub const HP_SRAM_CACHED_END: usize = 0x4FFC_0000;
 /// External PSRAM cached XIP window (`SOC_EXTRAM`).
 pub const PSRAM_CACHED_START: usize = 0x4800_0000;
 pub const PSRAM_CACHED_END: usize = 0x4C00_0000;
+/// Fixed hardware offset from cached memory to its non-cacheable alias (`SOC_NON_CACHEABLE_OFFSET`).
+pub const NON_CACHEABLE_OFFSET: usize = 0x4000_0000;
+/// Non-cacheable alias for internal HP SRAM (`0x8FF0_0000..0x8FFC_0000`).
+pub const HP_SRAM_UNCACHED_START: usize = HP_SRAM_CACHED_START + NON_CACHEABLE_OFFSET;
+pub const HP_SRAM_UNCACHED_END: usize = HP_SRAM_CACHED_END + NON_CACHEABLE_OFFSET;
+/// Non-cacheable alias for external PSRAM (`0x8800_0000..0x8C00_0000`).
+pub const PSRAM_UNCACHED_START: usize = PSRAM_CACHED_START + NON_CACHEABLE_OFFSET;
+pub const PSRAM_UNCACHED_END: usize = PSRAM_CACHED_END + NON_CACHEABLE_OFFSET;
+
+/// LP Peripheral Clock & Reset register base (`LPPERI`).
+pub const LPPERI_BASE: usize = 0x5012_0000;
+pub const LPPERI_SIZE: usize = 0x100;
+pub const LPPERI_CLK_EN_OFFSET: usize = 0x00;
+pub const LPPERI_CK_EN_LP_I2CMST: u32 = 1 << 27;
+
+/// Analog I2C Master register base (`I2C_ANA_MST`, used for MPLL configuration).
+pub const I2C_ANA_MST_BASE: usize = 0x5012_4000;
+pub const I2C_ANA_MST_SIZE: usize = 0x100;
+pub const I2C_ANA_MST_I2C0_CTRL_OFFSET: usize = 0x00;
+pub const I2C_ANA_MST_ANA_CONF1_OFFSET: usize = 0x1c;
+pub const I2C_ANA_MST_ANA_CONF2_OFFSET: usize = 0x20;
+pub const I2C_ANA_MST_CLK160M_OFFSET: usize = 0x34;
+pub const I2C_ANA_MST_CLK_SEL_160M: u32 = 1 << 0;
+pub const I2C_ANA_MST_ANA_CONF_MASK: u32 = 0x00ff_ffff;
+pub const I2C_ANA_MST_MSPI_XTAL_SEL: u32 = 1 << 9;
+pub const I2C_ANA_MST_BUSY: u32 = 1 << 25;
+pub const I2C_ANA_MST_WR_CNTL: u32 = 1 << 24;
+pub const I2C_ANA_MST_DATA_SHIFT: u32 = 16;
+pub const I2C_ANA_MST_ADDR_SHIFT: u32 = 8;
+
+/// IOMUX MSPI pin control register base (PSRAM pad drive, DQS phase, and delaylines).
+pub const IOMUX_MSPI_PIN_BASE: usize = 0x500E_1200;
+pub const IOMUX_MSPI_PIN_SIZE: usize = 0x100;
+pub const IOMUX_MSPI_PSRAM_GROUP0_OFFSET: usize = 0x1c;
+pub const IOMUX_MSPI_PSRAM_GROUP0_COUNT: usize = 8;
+pub const IOMUX_MSPI_PSRAM_DQS0_OFFSET: usize = 0x3c;
+pub const IOMUX_MSPI_PSRAM_GROUP1_OFFSET: usize = 0x40;
+pub const IOMUX_MSPI_PSRAM_GROUP1_COUNT: usize = 10;
+pub const IOMUX_MSPI_PSRAM_DQS1_OFFSET: usize = 0x68;
+pub const IOMUX_MSPI_PIN_DLC_SHIFT: u32 = 4;
+pub const IOMUX_MSPI_PIN_DLC_MASK: u32 = 0xf << IOMUX_MSPI_PIN_DLC_SHIFT;
+pub const IOMUX_MSPI_PIN_DRV_SHIFT: u32 = 12;
+pub const IOMUX_MSPI_PIN_DRV_MASK: u32 = 0x3 << IOMUX_MSPI_PIN_DRV_SHIFT;
+pub const IOMUX_MSPI_DQS_XPD: u32 = 1 << 0;
+pub const IOMUX_MSPI_DQS_PHASE_SHIFT: u32 = 1;
+pub const IOMUX_MSPI_DQS_PHASE_MASK: u32 = 0x3 << IOMUX_MSPI_DQS_PHASE_SHIFT;
+pub const IOMUX_MSPI_DQS_DELAY_90_SHIFT: u32 = 7;
+pub const IOMUX_MSPI_DQS_DELAY_90_MASK: u32 = 0xf << IOMUX_MSPI_DQS_DELAY_90_SHIFT;
+pub const IOMUX_MSPI_DQS_DRV_SHIFT: u32 = 15;
+pub const IOMUX_MSPI_DQS_DRV_MASK: u32 = 0x3 << IOMUX_MSPI_DQS_DRV_SHIFT;
+pub const IOMUX_MSPI_DQS_DELAY_270_SHIFT: u32 = 17;
+pub const IOMUX_MSPI_DQS_DELAY_270_MASK: u32 = 0xf << IOMUX_MSPI_DQS_DELAY_270_SHIFT;
+
+/// PSRAM MSPI0 (`SPIMEM2`) XIP controller and PSRAM MMU register base.
+pub const PSRAM_MSPI0_BASE: usize = 0x5008_E000;
+pub const PSRAM_MSPI0_SIZE: usize = 0x400;
+pub const SPIMEM2_CTRL1_OFFSET: usize = 0x0c;
+pub const SPIMEM2_AR_SPLICE_EN: u32 = 1 << 25;
+pub const SPIMEM2_AW_SPLICE_EN: u32 = 1 << 26;
+pub const SPIMEM2_CACHE_FCTRL_OFFSET: usize = 0x3c;
+pub const SPIMEM2_AXI_REQ_EN: u32 = 1 << 0;
+pub const SPIMEM2_CLOSE_AXI_INF_EN: u32 = 1 << 31;
+pub const SPIMEM2_CACHE_SCTRL_OFFSET: usize = 0x40;
+pub const SPIMEM2_USR_SADDR_4BYTE: u32 = 1 << 0;
+pub const SPIMEM2_USR_WR_SRAM_DUMMY: u32 = 1 << 3;
+pub const SPIMEM2_USR_RD_SRAM_DUMMY: u32 = 1 << 4;
+pub const SPIMEM2_USR_RCMD: u32 = 1 << 5;
+pub const SPIMEM2_SRAM_RDUMMY_SHIFT: u32 = 6;
+pub const SPIMEM2_SRAM_RDUMMY_MASK: u32 = 0x3f << SPIMEM2_SRAM_RDUMMY_SHIFT;
+pub const SPIMEM2_SRAM_ADDR_BITLEN_SHIFT: u32 = 14;
+pub const SPIMEM2_SRAM_ADDR_BITLEN_MASK: u32 = 0x3f << SPIMEM2_SRAM_ADDR_BITLEN_SHIFT;
+pub const SPIMEM2_USR_WCMD: u32 = 1 << 20;
+pub const SPIMEM2_SRAM_OCT: u32 = 1 << 21;
+pub const SPIMEM2_SRAM_WDUMMY_SHIFT: u32 = 22;
+pub const SPIMEM2_SRAM_WDUMMY_MASK: u32 = 0x3f << SPIMEM2_SRAM_WDUMMY_SHIFT;
+pub const SPIMEM2_SRAM_CMD_OFFSET: usize = 0x44;
+pub const SPIMEM2_SDIN_OCT: u32 = 1 << 18;
+pub const SPIMEM2_SDOUT_OCT: u32 = 1 << 19;
+pub const SPIMEM2_SADDR_OCT: u32 = 1 << 20;
+pub const SPIMEM2_SCMD_OCT: u32 = 1 << 21;
+pub const SPIMEM2_SDUMMY_WOUT: u32 = 1 << 23;
+pub const SPIMEM2_SDIN_HEX: u32 = 1 << 26;
+pub const SPIMEM2_SDOUT_HEX: u32 = 1 << 27;
+pub const SPIMEM2_SRAM_DRD_CMD_OFFSET: usize = 0x48;
+pub const SPIMEM2_SRAM_DWR_CMD_OFFSET: usize = 0x4c;
+pub const SPIMEM2_SRAM_CMD_VALUE_MASK: u32 = 0xffff;
+pub const SPIMEM2_SRAM_CMD_BITLEN_SHIFT: u32 = 28;
+pub const SPIMEM2_SRAM_CMD_BITLEN_MASK: u32 = 0xf << SPIMEM2_SRAM_CMD_BITLEN_SHIFT;
+pub const SPIMEM2_SRAM_CLK_OFFSET: usize = 0x50;
+pub const SPIMEM2_SCLK_EQU_SYSCLK: u32 = 1 << 31;
+pub const SPIMEM2_SCLKCNT_L_SHIFT: u32 = 0;
+pub const SPIMEM2_SCLKCNT_H_SHIFT: u32 = 8;
+pub const SPIMEM2_SCLKCNT_N_SHIFT: u32 = 16;
+pub const SPIMEM2_SMEM_DDR_OFFSET: usize = 0xd8;
+pub const SPIMEM2_SMEM_DDR_EN: u32 = 1 << 0;
+pub const SPIMEM2_SMEM_VAR_DUMMY: u32 = 1 << 1;
+pub const SPIMEM2_SMEM_DDR_RDAT_SWP: u32 = 1 << 2;
+pub const SPIMEM2_SMEM_DDR_WDAT_SWP: u32 = 1 << 3;
+pub const SPIMEM2_SMEM_ECC_CTRL_OFFSET: usize = 0x174;
+pub const SPIMEM2_SMEM_PAGE_SIZE_SHIFT: u32 = 18;
+pub const SPIMEM2_SMEM_PAGE_SIZE_MASK: u32 = 0x3 << SPIMEM2_SMEM_PAGE_SIZE_SHIFT;
+pub const SPIMEM2_TIMING_CALI_OFFSET: usize = 0x180;
+pub const SPIMEM2_DLL_TIMING_CALI: u32 = 1 << 5;
+pub const SPIMEM2_SMEM_TIMING_CALI_OFFSET: usize = 0x190;
+pub const SPIMEM2_SMEM_DLL_TIMING_CALI: u32 = 1 << 5;
+pub const SPIMEM2_SMEM_AC_OFFSET: usize = 0x1a0;
+pub const SPIMEM2_SMEM_CS_SETUP: u32 = 1 << 0;
+pub const SPIMEM2_SMEM_CS_HOLD: u32 = 1 << 1;
+pub const SPIMEM2_SMEM_CS_SETUP_TIME_SHIFT: u32 = 2;
+pub const SPIMEM2_SMEM_CS_SETUP_TIME_MASK: u32 = 0x1f << SPIMEM2_SMEM_CS_SETUP_TIME_SHIFT;
+pub const SPIMEM2_SMEM_CS_HOLD_TIME_SHIFT: u32 = 7;
+pub const SPIMEM2_SMEM_CS_HOLD_TIME_MASK: u32 = 0x1f << SPIMEM2_SMEM_CS_HOLD_TIME_SHIFT;
+pub const SPIMEM2_SMEM_CS_HOLD_DELAY_SHIFT: u32 = 25;
+pub const SPIMEM2_SMEM_CS_HOLD_DELAY_MASK: u32 = 0x3f << SPIMEM2_SMEM_CS_HOLD_DELAY_SHIFT;
+pub const SPIMEM2_SMEM_SPLIT_TRANS_EN: u32 = 1 << 31;
+pub const SPIMEM2_MMU_ITEM_CONTENT_OFFSET: usize = 0x37c;
+pub const SPIMEM2_MMU_ITEM_INDEX_OFFSET: usize = 0x380;
+pub const PSRAM_MMU_PAGE_SIZE: usize = 64 * 1024;
+pub const PSRAM_MMU_PADDR_MASK: u32 = 0x3ff;
+pub const PSRAM_MMU_ACCESS_PSRAM: u32 = 1 << 10;
+pub const PSRAM_MMU_VALID: u32 = 1 << 11;
+
+/// PSRAM MSPI1 (`SPIMEM3`) command controller register base.
+pub const PSRAM_MSPI1_BASE: usize = 0x5008_F000;
+pub const PSRAM_MSPI1_SIZE: usize = 0x400;
+pub const SPIMEM3_CLOCK_OFFSET: usize = 0x14;
+pub const SPIMEM3_CLK_EQU_SYSCLK: u32 = 1 << 31;
+pub const SPIMEM3_CLKCNT_L_SHIFT: u32 = 0;
+pub const SPIMEM3_CLKCNT_H_SHIFT: u32 = 8;
+pub const SPIMEM3_CLKCNT_N_SHIFT: u32 = 16;
+pub const SPIMEM3_DDR_OFFSET: usize = 0xd4;
+pub const SPIMEM3_FMEM_VAR_DUMMY: u32 = 1 << 1;

@@ -207,8 +207,20 @@ impl_trait! {
             }
             #[cfg(not(feature = "paging"))]
             {
-                let _ = (addr, size);
-                DmaCoherentMappingOutcome::NotStarted(KlibError::Unsupported)
+                if size == 0 {
+                    return DmaCoherentMappingOutcome::Mapped(addr);
+                }
+                let start = VirtAddr::from_usize(addr.as_ptr() as usize);
+                let paddr = ax_hal::mem::virt_to_phys(start);
+                let Some(alias) = ax_hal::mem::dma_coherent_alias(paddr, size) else {
+                    return DmaCoherentMappingOutcome::NotStarted(KlibError::Unsupported);
+                };
+                ax_hal::mem::dma_coherent_before_map_uncached(start, size);
+                ax_hal::mem::dma_coherent_after_mapping_update();
+                match NonNull::new(alias.as_mut_ptr()) {
+                    Some(ptr) => DmaCoherentMappingOutcome::Mapped(ptr),
+                    None => DmaCoherentMappingOutcome::NotStarted(KlibError::BadAddress),
+                }
             }
         }
 
@@ -227,8 +239,20 @@ impl_trait! {
             }
             #[cfg(not(feature = "paging"))]
             {
-                let _ = (addr, size);
-                Err(KlibError::Unsupported)
+                if size == 0 {
+                    return Ok(());
+                }
+                let start = VirtAddr::from_usize(addr.as_ptr() as usize);
+                let paddr = ax_hal::mem::virt_to_phys(start);
+                match ax_hal::mem::dma_coherent_alias(paddr, size) {
+                    Some(expected) if expected == start => {
+                        ax_hal::mem::dma_coherent_before_unmap_uncached(start, size);
+                        ax_hal::mem::dma_coherent_after_mapping_update();
+                        Ok(())
+                    }
+                    Some(_) => Err(KlibError::BadAddress),
+                    None => Err(KlibError::Unsupported),
+                }
             }
         }
 

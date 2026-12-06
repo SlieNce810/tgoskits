@@ -315,6 +315,10 @@ pub trait MemIf {
     /// Maintains a CPU data-cache range for non-coherent DMA ownership changes.
     fn dcache_range(op: DCacheOp, addr: VirtAddr, size: usize);
 
+    /// Returns a hardware non-cacheable alias for a physical RAM range when the
+    /// platform supports coherent DMA without page-table remapping.
+    fn dma_coherent_alias(paddr: PhysAddr, size: usize) -> Option<VirtAddr>;
+
     /// Prepares cached pages before the kernel creates an uncached DMA alias.
     fn dma_coherent_before_map_uncached(addr: VirtAddr, size: usize);
 

@@ -7,10 +7,13 @@ use mmio_api::MmioRaw;
 pub mod cache;
 #[cfg(target_arch = "riscv32")]
 pub mod clic;
+pub mod clk;
 pub mod console;
 #[cfg(any(target_arch = "riscv32", test))]
 mod counter;
+pub mod cpu_protect;
 mod lock;
+pub mod psram;
 pub mod regs;
 #[cfg(target_arch = "riscv32")]
 pub mod smp;
@@ -42,12 +45,16 @@ impl Peripherals {
 /// Physical MMIO windows used by early ESP32-P4 HP-core drivers.
 pub const MMIO_RANGES: &[(usize, usize)] = &[
     (regs::CLIC_BASE, regs::CLIC_SIZE),
+    (regs::ASSIST_DEBUG_BASE, regs::ASSIST_DEBUG_SIZE),
     (regs::CACHE_BASE, regs::CACHE_SIZE),
+    (regs::PSRAM_MSPI0_BASE, regs::PSRAM_MSPI0_SIZE),
+    (regs::PSRAM_MSPI1_BASE, regs::PSRAM_MSPI1_SIZE),
     (regs::TIMG0_BASE, regs::TIMG_SIZE),
     (regs::TIMG1_BASE, regs::TIMG_SIZE),
     (regs::UART0_BASE, regs::UART0_SIZE),
     (regs::INTMTX_CORE0_BASE, regs::INTMTX_SIZE),
     (regs::INTMTX_CORE1_BASE, regs::INTMTX_SIZE),
+    (regs::IOMUX_MSPI_PIN_BASE, regs::IOMUX_MSPI_PIN_SIZE),
     (regs::SYSTIMER_BASE, regs::SYSTIMER_SIZE),
     (regs::HP_SYS_BASE, regs::HP_SYS_SIZE),
     (regs::HP_SYS_CLKRST_BASE, regs::HP_SYS_CLKRST_SIZE),
@@ -55,4 +62,7 @@ pub const MMIO_RANGES: &[(usize, usize)] = &[
     (regs::LP_CLKRST_BASE, regs::LP_CLKRST_SIZE),
     (regs::PMU_BASE, regs::PMU_SIZE),
     (regs::LP_WDT_BASE, regs::LP_WDT_SIZE),
+    (regs::LPPERI_BASE, regs::LPPERI_SIZE),
+    (regs::I2C_ANA_MST_BASE, regs::I2C_ANA_MST_SIZE),
+    (regs::EFUSE_BASE, regs::EFUSE_SIZE),
 ];

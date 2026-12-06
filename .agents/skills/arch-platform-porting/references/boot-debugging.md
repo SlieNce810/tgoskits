@@ -1113,3 +1113,13 @@ SMP 的 `task-stack-guard-page` 保留跨核创建与迁移，但按 QEMU profil
 所有权在主核 0 触发故障。先用 `ax_console_flush()` 排空说明输出，再屏蔽该核
 本地 IRQ，使普通 worker/IRQ 不能与紧急接管竞争；同步 page fault 仍可发生。
 紧急输出允许有界接管失败，不能靠增加重试预算、睡眠或放宽正则稳定该用例。
+
+## ESP32-P4 时钟、PMA、PSRAM XIP 与非缓存 DMA 别名
+
+- ESP-IDF 二级引导程序已在移交前开启外部 DCDC 并校准 CPLL（rev3+ 为 400 MHz，rev<3 为 360 MHz），移交时 HP 核运行在 100 MHz（`cpu_div=4, mem_div=1, sys_div=1, apb_div=1`）。`esp32p4_peripherals::clk::boost_cpu_clock()` 在升频前先排空 UART0 TX FIFO，再严格按 `APB(2) -> SYS(1) -> MEM(2) -> CPU(1)` 顺序更新分频并轮询 `REG_SOC_CLK_DIV_UPDATE`，确保中间态 `MEM_CLK <= 200 MHz`、`APB_CLK <= 100 MHz`，从而不扰动 UART0 与 16 MHz SYSTIMER。
+- 主核（`__someboot_main`）与次核（`__someboot_secondary_main`）均在早期开启分支预测器（`MHCR 0x7c1 |= 0x1030`）并编程全部 16 条 PMA 表项（`0xBC0..0xBCF` / `0xBD0..0xBDF`），保留 `0x4000_0000..0x5000_0000` 可缓存 RWX 以及 `0x5000_0000..0x8FFC_0000` 非缓存外设与硬件别名窗口，封锁其余地址空洞。
+- 无 MMU 一致性 DMA 别名通过 `ax_plat::mem::MemIf::dma_coherent_alias()` 接入：ESP32-P4 将 `0x4FF0_0000..0x4FFC_0000`（HP SRAM）和 `0x4800_0000..0x4C00_0000`（PSRAM）映射到 `+0x4000_0000` 硬件非缓存窗口（`0x8FF0_xxxx` / `0x8800_xxxx`），`virt_to_phys()` 自动还原物理地址，映射前执行 `dcache_clean_invalidate`、解除映射前对缓存别名执行 `dcache_invalidate`。
+- `esp32p4-devkit` / `esp32p4-devkit-fpu` 保持纯片内 444 KiB HP SRAM 轻量实时预设（`AX_BOARD_PSRAM=0`）；`esp32p4-devkit-full`（`AX_BOARD_PSRAM=1`）在主核早期控制台与 CLIC 陷阱向量就绪后、进入 `ax_plat::call_main()` 前调用 `somehal::arch::early_psram_init()`：先开启内部 `LDO_VO2` 1.8 V 电源轨（`PMU_BASE + 0x1d0/0x1d4`，读取 eFuse `RD_MAC_SYS_2[31:28]` / `RD_MAC_SYS_3[5:3]` 校准值，未烧录时回退 `dref=6, mul=5`）并置位 `I2C_ANA_MST_CLK160M`（`+0x34` bit 0），再经 `LPPERI` + `I2C_ANA_MST` 校准 MPLL、经 `SPIMEM2`/`SPIMEM3` 配置 AP-Memory Hex PSRAM 并完成 DQS 相位与 delayline 扫描调优（优先 200 MHz，失败回退 80 MHz），最后按 64 KiB 页将探测容量线性映射到 `0x4800_0000..` 并与 HP SRAM 一起提供给 TLSF 分配器。若未开启 `LDO_VO2`，MPLL 与封装内 PSRAM 均处于掉电状态，会导致早期启动挂起。
+- `ASSIST_DEBUG`（`0x3FF0_6000`）提供逐核硬件栈边界监视；多线程切换时不得让引导栈边界保持触发异常，应按当前栈帧范围显式启停。
+- 在 ESP32-P4 rev3.2（`ESP-ROM:esp32p4-eco7-20260109`）实板烧录时需使用含 `eco7` stub 的 `esptool >= 4.14.0`（如 ESP-IDF 5.5 环境）；旧版 `esptool 4.11.0` 会出现 `Invalid head of packet` / `Serial data stream stopped`。
+

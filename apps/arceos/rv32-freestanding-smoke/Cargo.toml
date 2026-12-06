@@ -7,7 +7,7 @@ publish = false
 [features]
 default = []
 qemu-virt = ["ax-std/axplat-riscv32-qemu-virt"]
-esp32p4 = ["ax-std/esp-idf"]
+esp32p4 = ["ax-std/esp-idf", "dep:axklib", "dep:somehal"]
 fp-simd = ["ax-std/fp-simd"]
 smp = ["ax-std/smp"]
 
@@ -16,4 +16,6 @@ ax-std = { workspace = true, default-features = false, features = [
     "freestanding",
     "tlsf",
 ] }
+axklib = { workspace = true, default-features = false, optional = true }
 kernutil.workspace = true
+somehal = { workspace = true, optional = true }
