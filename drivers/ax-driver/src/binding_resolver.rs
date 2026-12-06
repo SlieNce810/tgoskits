@@ -5,8 +5,8 @@ use alloc::vec::Vec;
 
 #[cfg(any(
     test,
-    feature = "net",
     feature = "pci",
+    all(feature = "net", any(feature = "fdt", feature = "acpi")),
     all(
         feature = "fdt",
         any(
@@ -29,13 +29,7 @@ use alloc::vec::Vec;
     )
 ))]
 use dma_api::DmaCoherency;
-#[cfg(any(
-    test,
-    feature = "fdt",
-    feature = "acpi",
-    feature = "net",
-    feature = "pci"
-))]
+#[cfg(any(test, feature = "fdt", feature = "acpi", feature = "pci"))]
 use rdrive::probe::OnProbeError;
 #[cfg(feature = "acpi")]
 use rdrive::probe::acpi::AcpiInfo;
@@ -211,7 +205,7 @@ pub(crate) fn dma_coherency_from_acpi(info: &AcpiInfo<'_>) -> Result<DmaCoherenc
     dma_coherency_from_acpi_cca(info.dma_coherent())
 }
 
-#[cfg(any(test, feature = "net", feature = "pci"))]
+#[cfg(any(test, all(feature = "net", feature = "acpi"), feature = "pci"))]
 pub(crate) fn dma_coherency_from_acpi_cca(
     firmware_value: Option<bool>,
 ) -> Result<DmaCoherency, OnProbeError> {

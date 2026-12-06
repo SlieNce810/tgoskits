@@ -6,10 +6,16 @@ use alloc::{
 
 use log::warn;
 use rdif_block::{BlockController, BlockControllerGroup};
-use rdrive::{Device, probe::OnProbeError};
+use rdrive::Device;
+#[cfg(any(feature = "fdt", feature = "acpi", feature = "pci"))]
+use rdrive::probe::OnProbeError;
 
+#[cfg(feature = "acpi")]
+use crate::binding_info_from_acpi;
+#[cfg(feature = "fdt")]
+use crate::binding_info_from_fdt;
 use crate::{
-    BindingInfo, BindingIrq, Error, IrqBindingLease, binding_info_from_acpi, binding_info_from_fdt,
+    BindingInfo, BindingIrq, Error, IrqBindingLease,
     registration::{BoundDevice, register_bound_device},
 };
 #[cfg(feature = "pci")]
@@ -237,6 +243,7 @@ impl PlatformDeviceBlockGroup for rdrive::PlatformDevice {
 }
 
 /// Registers a portable block controller from an FDT probe.
+#[cfg(feature = "fdt")]
 pub trait ProbeFdtBlock {
     /// Resolves FDT bindings and registers the controller.
     fn register_block<T: BlockController>(
@@ -245,6 +252,7 @@ pub trait ProbeFdtBlock {
     ) -> Result<Option<usize>, OnProbeError>;
 }
 
+#[cfg(feature = "fdt")]
 impl ProbeFdtBlock for rdrive::probe::fdt::ProbeFdt<'_> {
     fn register_block<T: BlockController>(
         self,
@@ -260,6 +268,7 @@ impl ProbeFdtBlock for rdrive::probe::fdt::ProbeFdt<'_> {
 }
 
 /// Registers a portable multi-device block controller from an FDT probe.
+#[cfg(feature = "fdt")]
 pub trait ProbeFdtBlockGroup {
     /// Resolves FDT bindings and registers the controller group.
     fn register_block_group<T: BlockControllerGroup>(
@@ -268,6 +277,7 @@ pub trait ProbeFdtBlockGroup {
     ) -> Result<Option<usize>, OnProbeError>;
 }
 
+#[cfg(feature = "fdt")]
 impl ProbeFdtBlockGroup for rdrive::probe::fdt::ProbeFdt<'_> {
     fn register_block_group<T: BlockControllerGroup>(
         self,
@@ -283,6 +293,7 @@ impl ProbeFdtBlockGroup for rdrive::probe::fdt::ProbeFdt<'_> {
 }
 
 /// Registers a portable block controller from an ACPI probe.
+#[cfg(feature = "acpi")]
 pub trait ProbeAcpiBlock {
     /// Resolves ACPI bindings and registers the controller.
     fn register_block<T: BlockController>(
@@ -291,6 +302,7 @@ pub trait ProbeAcpiBlock {
     ) -> Result<Option<usize>, OnProbeError>;
 }
 
+#[cfg(feature = "acpi")]
 impl ProbeAcpiBlock for rdrive::probe::acpi::ProbeAcpi<'_> {
     fn register_block<T: BlockController>(
         self,
@@ -421,19 +433,35 @@ pub fn registered_block_controller_paths() -> Vec<Option<String>> {
     rdrive::get_list::<PlatformBlockDevice>()
         .into_iter()
         .map(|device| {
-            device
-                .descriptor()
-                .fdt_node()
-                .map(|node| node.path().to_string())
+            #[cfg(feature = "fdt")]
+            {
+                device
+                    .descriptor()
+                    .fdt_node()
+                    .map(|node| node.path().to_string())
+            }
+            #[cfg(not(feature = "fdt"))]
+            {
+                let _ = device;
+                None
+            }
         })
         .chain(
             rdrive::get_list::<PlatformBlockGroup>()
                 .into_iter()
                 .map(|device| {
-                    device
-                        .descriptor()
-                        .fdt_node()
-                        .map(|node| node.path().to_string())
+                    #[cfg(feature = "fdt")]
+                    {
+                        device
+                            .descriptor()
+                            .fdt_node()
+                            .map(|node| node.path().to_string())
+                    }
+                    #[cfg(not(feature = "fdt"))]
+                    {
+                        let _ = device;
+                        None
+                    }
                 }),
         )
         .collect()

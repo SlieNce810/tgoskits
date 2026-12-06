@@ -6,8 +6,12 @@ use dma_api::DeviceDma;
 use rd_net::{NetDevice, NetError};
 use rdrive::{Device, DriverGeneric, probe::OnProbeError};
 
+#[cfg(feature = "acpi")]
+use crate::binding_info_from_acpi;
+#[cfg(feature = "fdt")]
+use crate::binding_info_from_fdt;
 use crate::{
-    BindingInfo, binding_info_from_acpi, binding_info_from_fdt,
+    BindingInfo,
     registration::{BoundDevice, register_bound_device},
 };
 #[cfg(feature = "pci")]
@@ -113,12 +117,14 @@ impl PlatformDeviceNet for rdrive::PlatformDevice {
     }
 }
 
+#[cfg(feature = "fdt")]
 pub trait ProbeFdtNet {
     fn register_net<T>(self, name: &'static str, dev: T) -> Result<(), OnProbeError>
     where
         T: NetDevice + 'static;
 }
 
+#[cfg(feature = "fdt")]
 impl ProbeFdtNet for rdrive::probe::fdt::ProbeFdt<'_> {
     fn register_net<T>(self, name: &'static str, dev: T) -> Result<(), OnProbeError>
     where
@@ -134,12 +140,14 @@ impl ProbeFdtNet for rdrive::probe::fdt::ProbeFdt<'_> {
     }
 }
 
+#[cfg(feature = "acpi")]
 pub trait ProbeAcpiNet {
     fn register_net<T>(self, name: &'static str, dev: T) -> Result<(), OnProbeError>
     where
         T: NetDevice + 'static;
 }
 
+#[cfg(feature = "acpi")]
 impl ProbeAcpiNet for rdrive::probe::acpi::ProbeAcpi<'_> {
     fn register_net<T>(self, name: &'static str, dev: T) -> Result<(), OnProbeError>
     where

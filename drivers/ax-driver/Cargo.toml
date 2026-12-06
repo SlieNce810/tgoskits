@@ -16,7 +16,7 @@ host-test = ["ax-sync?/host-test"]
 acpi = ["rdrive/acpi"]
 fdt = ["dep:fdt-edit", "rdrive/fdt"]
 
-pci = ["dep:ax-sync", "dep:pcie", "dep:rdif-msi", "dep:rdif-pcie"]
+pci = ["acpi", "fdt", "rdrive/pci", "dep:ax-sync", "dep:pcie", "dep:rdif-msi", "dep:rdif-pcie"]
 arm-smmu-v3 = ["pci", "dep:arm-smmu-v3", "dep:rdif-iommu", "dep:ax-memory-addr"]
 iommu-dma-test = ["arm-smmu-v3"]
 
@@ -24,16 +24,16 @@ block = ["dep:ax-sync", "dep:rdif-block"]
 net = ["dep:ax-sync", "dep:rd-net"]
 audio = ["dep:rdif-audio"]
 intel-hda = ["audio", "pci", "dep:intel-hda", "intel-hda/rdif"]
-sg200x-audio = ["audio", "dep:sg200x-audio"]
+sg200x-audio = ["audio", "fdt", "dep:sg200x-audio"]
 virtio-snd = ["audio", "pci", "virtio", "dep:virtio-snd"]
 display = ["dep:rdif-display", "dep:rdif-gpu"]
 gpu = ["display"]
 input = ["dep:rdif-input"]
 vsock = ["dep:rdif-vsock"]
 rtc = ["dep:riscv_goldfish", "dep:ax-arm-pl031", "dep:x86"]
-pinctrl = ["dep:rdif-pinctrl", "rdif-pinctrl/fdt"]
+pinctrl = ["fdt", "dep:rdif-pinctrl", "rdif-pinctrl/fdt"]
 
-virtio-core = ["dep:ax-alloc", "dep:virtio-drivers", "virtio-drivers/alloc"]
+virtio-core = ["fdt", "dep:ax-alloc", "dep:virtio-drivers", "virtio-drivers/alloc"]
 virtio = ["virtio-core"]
 virtio-blk = ["block", "virtio", "dep:bitflags"]
 virtio-net = ["net", "virtio", "pci", "dep:ax-sync", "dep:zerocopy"]
@@ -41,16 +41,17 @@ virtio-gpu = ["gpu", "virtio", "pci", "dep:virtio-gpu", "virtio-gpu/rdif", "dep:
 virtio-input = ["input", "virtio", "pci"]
 virtio-socket = ["vsock", "virtio", "pci", "dep:bitflags", "dep:zerocopy"]
 
-ls2k1000-gmac = ["net", "dep:ax-sync"]
+ls2k1000-gmac = ["fdt", "net", "dep:ax-sync"]
 ahci = ["block", "pci", "dep:ahci-driver"]
-ahci-fdt = ["block", "dep:ahci-driver"]
+ahci-fdt = ["block", "fdt", "dep:ahci-driver"]
 ls2k1000-ahci = ["ahci-fdt"]
 nvme = ["block", "pci", "dep:nvme-driver"]
-fxmac = ["net", "dep:fxmac_rs"]
+fxmac = ["fdt", "net", "dep:fxmac_rs"]
 intel-net = ["net", "pci", "dep:eth-intel"]
 realtek-rtl8125 = ["net", "pci", "dep:realtek-rtl8125"]
 motorcomm-yt6801 = ["net", "pci", "dep:motorcomm-yt6801"]
 aic8800-wifi = [
+    "fdt",
     "net",
     "dep:aic8800",
     "aic8800/rdif",
@@ -61,16 +62,16 @@ aic8800-wifi = [
     "dep:sha1",
 ]
 
-usb = ["dep:crab-usb"]
+usb = ["fdt", "dep:crab-usb"]
 rockchip-dwc-xhci = ["usb", "rockchip-soc", "rockchip-pm"]
 rockchip-ehci = ["usb", "rockchip-soc", "rockchip-pm"]
 sg2002-dwc2 = ["usb", "dep:sg200x-bsp"]
 xhci-mmio = ["usb"]
 xhci-pci = ["usb", "pci"]
 serial = ["dep:rdif-serial", "dep:some-serial"]
-rknpu = ["rockchip-pm", "rockchip-soc", "dep:rockchip-npu"]
-rga = ["rockchip-pm", "rockchip-soc", "dep:rockchip-rga"]
-jpeg = ["rockchip-pm", "rockchip-soc", "dep:rockchip-jpeg"]
+rknpu = ["fdt", "rockchip-pm", "rockchip-soc", "dep:rockchip-npu"]
+rga = ["fdt", "rockchip-pm", "rockchip-soc", "dep:rockchip-rga"]
+jpeg = ["fdt", "rockchip-pm", "rockchip-soc", "dep:rockchip-jpeg"]
 jpu-selftest = ["jpeg"]
 rockchip-sdhci = [
     "block",
@@ -84,6 +85,7 @@ rockchip-sdhci = [
     "sdmmc-protocol/rdif",
 ]
 cv181x-sdhci = [
+    "fdt",
     "block",
     "dep:cv181x-sdhci",
     "dep:sdhci-host",
@@ -93,12 +95,14 @@ cv181x-sdhci = [
 ]
 cvsd = ["cv181x-sdhci"]
 k230-sdhci = [
+    "fdt",
     "block",
     "dep:sdhci-host",
     "dep:sdmmc-protocol",
     "sdmmc-protocol/rdif",
 ]
 phytium-mci = [
+    "fdt",
     "block",
     "dep:phytium-mci-host",
     "dep:sdmmc-protocol",
@@ -124,11 +128,13 @@ starfive-jh7110-dwmmc = [
     "sdmmc-protocol/sdio",
 ]
 starfive-soc = [
+    "fdt",
     "dep:rdif-clk",
     "dep:rdif-reset",
     "dep:tock-registers",
 ]
 pwm = [
+    "fdt",
     "dep:sg200x-pwm",
     "dep:cv181x-clock",
     "rockchip-soc",

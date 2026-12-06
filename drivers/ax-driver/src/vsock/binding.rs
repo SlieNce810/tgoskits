@@ -3,8 +3,12 @@ use alloc::{boxed::Box, format, string::String, vec::Vec};
 use rdif_vsock::{Interface, VsockIrqEndpoints};
 use rdrive::{DriverGeneric, probe::OnProbeError};
 
+#[cfg(feature = "acpi")]
+use crate::binding_info_from_acpi;
+#[cfg(feature = "fdt")]
+use crate::binding_info_from_fdt;
 use crate::{
-    BindingInfo, Error, binding_info_from_acpi, binding_info_from_fdt,
+    BindingInfo, Error,
     registration::{BoundDevice, TakeRegistered, register_bound_device, take_registered_device},
 };
 #[cfg(feature = "pci")]
@@ -87,12 +91,14 @@ impl PlatformDeviceVsock for rdrive::PlatformDevice {
     }
 }
 
+#[cfg(feature = "fdt")]
 pub trait ProbeFdtVsock {
     fn register_vsock<T>(self, dev: T) -> Result<(), OnProbeError>
     where
         T: Interface + 'static;
 }
 
+#[cfg(feature = "fdt")]
 impl ProbeFdtVsock for rdrive::probe::fdt::ProbeFdt<'_> {
     fn register_vsock<T>(self, dev: T) -> Result<(), OnProbeError>
     where
@@ -103,12 +109,14 @@ impl ProbeFdtVsock for rdrive::probe::fdt::ProbeFdt<'_> {
     }
 }
 
+#[cfg(feature = "acpi")]
 pub trait ProbeAcpiVsock {
     fn register_vsock<T>(self, dev: T) -> Result<(), OnProbeError>
     where
         T: Interface + 'static;
 }
 
+#[cfg(feature = "acpi")]
 impl ProbeAcpiVsock for rdrive::probe::acpi::ProbeAcpi<'_> {
     fn register_vsock<T>(self, dev: T) -> Result<(), OnProbeError>
     where
