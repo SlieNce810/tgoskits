@@ -14,7 +14,7 @@ ax-alloc = { workspace = true, features = ["global-allocator"] }
 ax-driver = { workspace = true, features = ["list-pci-devices"] }
 ax-hal.workspace = true
 ax-runtime.workspace = true
-ax-std = { workspace = true, optional = true, default-features = false, features = ["alloc", "ipi", "paging"] }
+ax-std = { workspace = true, optional = true, default-features = false, features = ["alloc", "ipi", "paging", "dyn-backend", "dtb", "rdrive"] }
 
 # The ACPICA interpreter has an x86-only build script and is used only by the
 # x86-q35 batch; keeping it target-gated lets the shared test package build on ARM.

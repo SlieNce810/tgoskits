@@ -14,10 +14,13 @@
 
 //! Architecture register images.
 
+#[cfg(target_arch = "riscv32")]
+pub use riscv::register::mstatus::{self, FS, Mstatus};
+#[cfg(target_arch = "riscv64")]
 pub use riscv::register::sstatus::{self, FS, Sstatus};
 
 #[cfg(kernel_tls)]
-pub use super::asm::{read_thread_pointer, write_thread_pointer};
+pub use super::super::current::asm::{read_thread_pointer, write_thread_pointer};
 pub use super::{
     context::FpState,
     local_state::{CpuEntryState, TaskEntryState},
@@ -348,13 +351,49 @@ pub unsafe fn write_tp(value: usize) {
     unsafe { core::arch::asm!("mv tp, {}", in(reg) value, options(nostack)) };
 }
 
+/// Reads the privilege scratch CSR (`mscratch` on RV32 M-mode, `sscratch` on RV64 S-mode)
+/// without interpreting its software-owned contents.
+#[inline]
+pub fn read_scratch() -> usize {
+    let value;
+    core::cfg_select! {
+        target_arch = "riscv32" => {
+            // SAFETY: privileged code may read this CSR; no pointer is followed.
+            unsafe { core::arch::asm!("csrr {}, mscratch", out(reg) value, options(nostack)) };
+        }
+        target_arch = "riscv64" => {
+            // SAFETY: privileged code may read this CSR; no pointer is followed.
+            unsafe { core::arch::asm!("csrr {}, sscratch", out(reg) value, options(nostack)) };
+        }
+    }
+    value
+}
+
+/// Installs the privilege scratch CSR (`mscratch` on RV32 M-mode, `sscratch` on RV64 S-mode).
+///
+/// # Safety
+/// The caller must exclude trap entry until the new scratch value agrees with
+/// the installed entry convention. Any referenced memory must remain alive for
+/// the complete interval in which the register is installed.
+#[inline]
+pub unsafe fn write_scratch(value: usize) {
+    core::cfg_select! {
+        target_arch = "riscv32" => {
+            // SAFETY: the caller excludes entry and owns the new scratch binding.
+            unsafe { core::arch::asm!("csrw mscratch, {}", in(reg) value, options(nostack)) };
+        }
+        target_arch = "riscv64" => {
+            // SAFETY: the caller excludes entry and owns the new scratch binding.
+            unsafe { core::arch::asm!("csrw sscratch, {}", in(reg) value, options(nostack)) };
+        }
+    }
+}
+
 /// Reads supervisor scratch without interpreting its software-owned contents.
+#[cfg(target_arch = "riscv64")]
 #[inline]
 pub fn read_sscratch() -> usize {
-    let value;
-    // SAFETY: privileged code may read this CSR; no pointer is followed.
-    unsafe { core::arch::asm!("csrr {}, sscratch", out(reg) value, options(nostack)) };
-    value
+    read_scratch()
 }
 
 /// Installs supervisor scratch.
@@ -363,8 +402,9 @@ pub fn read_sscratch() -> usize {
 /// The caller must exclude supervisor trap entry until the new scratch value
 /// agrees with the installed entry convention. Any referenced memory must
 /// remain alive for the complete interval in which the register is installed.
+#[cfg(target_arch = "riscv64")]
 #[inline]
 pub unsafe fn write_sscratch(value: usize) {
-    // SAFETY: the caller excludes entry and owns the new scratch binding.
-    unsafe { core::arch::asm!("csrw sscratch, {}", in(reg) value, options(nostack)) };
+    // SAFETY: forwarded to `write_scratch` with the same supervisor trap contract.
+    unsafe { write_scratch(value) };
 }

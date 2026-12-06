@@ -50,6 +50,7 @@ impl DeviceContainer {
         devices.push(DeviceOwner::new(descriptor, device));
     }
 
+    #[cfg(feature = "fdt")]
     pub(crate) fn can_insert<T: DriverGeneric>(&self, device_id: DeviceId) -> bool {
         self.devices
             .get(&device_id)

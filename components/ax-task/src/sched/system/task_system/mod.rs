@@ -293,6 +293,11 @@ impl Drop for UnpublishedThreadGuard<'_> {
 }
 
 impl TaskSystem {
+    /// Returns the configured usable stack size for runtime service threads.
+    pub(crate) const fn kernel_thread_stack_size(&self) -> usize {
+        self.config.kernel_thread_stack_size()
+    }
+
     /// Whether a saved scheduler continuation may resume on another CPU.
     pub(crate) const fn has_multiple_cpus(&self) -> bool {
         self.config.cpu_count() > 1
@@ -380,6 +385,8 @@ fn validate_config(config: TaskSystemConfig) -> Result<(), TaskError> {
         || config.balance_interval_ns() == 0
         || config.thread_capacity() == 0
         || config.thread_capacity() > u32::MAX as usize
+        || config.kernel_thread_stack_size() == 0
+        || !config.kernel_thread_stack_size().is_multiple_of(16)
         || config.batch_limit() == 0
         || config.batch_limit() > crate::runtime::config::DEFAULT_BATCH_LIMIT
         || config.pi_chain_limit() == 0
@@ -448,5 +455,78 @@ fn advance_thread_slot_generation(slot: &mut ThreadSlot) -> bool {
     } else {
         slot.generation = next;
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn small_thread_capacity_is_reserved_across_registry_state() {
+        let config = TaskSystemConfig::new(1).with_thread_capacity(32);
+        let system = TaskSystem::new(config).expect("small scheduler must initialize");
+        let state = system.state.lock();
+
+        assert_eq!(state.slots.capacity(), 32);
+        assert_eq!(state.free_slots.capacity(), 32);
+        assert_eq!(state.pending_address_space_reclaims.capacity(), 32);
+        assert_eq!(state.exited_work.capacity(), 32);
+    }
+
+    #[test]
+    fn small_thread_capacity_rejects_extra_allocation_without_overflow() {
+        let config = TaskSystemConfig::new(1).with_thread_capacity(32);
+        let system = TaskSystem::new(config).expect("small scheduler must initialize");
+        let mut state = system.state.lock();
+
+        for expected_slot in 0..32_u32 {
+            let (slot, generation) = state
+                .allocate_thread_slot(config.thread_capacity())
+                .expect("slots within configured capacity must allocate");
+            assert_eq!(slot, expected_slot);
+            assert_eq!(generation, 1);
+        }
+
+        assert_eq!(state.slots.len(), 32);
+        assert_eq!(state.slots.capacity(), 32);
+        assert_eq!(
+            state.allocate_thread_slot(config.thread_capacity()),
+            Err(TaskError::ThreadCapacity)
+        );
+        assert_eq!(state.slots.len(), 32);
+
+        // Returning a slot lets the registry reuse it without exceeding capacity.
+        assert!(advance_thread_slot_generation(&mut state.slots[0]));
+        state.free_slots.push(0);
+        assert_eq!(
+            state.allocate_thread_slot(config.thread_capacity()),
+            Ok((0, 2))
+        );
+        assert_eq!(
+            state.allocate_thread_slot(config.thread_capacity()),
+            Err(TaskError::ThreadCapacity)
+        );
+        assert_eq!(state.slots.len(), 32);
+    }
+
+    #[test]
+    fn kernel_thread_stack_size_validation_enforces_nonzero_16_byte_alignment() {
+        let valid = TaskSystemConfig::new(1)
+            .with_thread_capacity(32)
+            .with_kernel_thread_stack_size(4096);
+        let system = TaskSystem::new(valid).expect("4 KiB aligned service stack must initialize");
+        assert_eq!(system.kernel_thread_stack_size(), 4096);
+
+        for invalid in [
+            TaskSystemConfig::new(1).with_thread_capacity(0),
+            TaskSystemConfig::new(1).with_kernel_thread_stack_size(0),
+            TaskSystemConfig::new(1).with_kernel_thread_stack_size(4096 + 8),
+        ] {
+            assert!(matches!(
+                TaskSystem::new(invalid),
+                Err(TaskError::InvalidConfiguration)
+            ));
+        }
     }
 }

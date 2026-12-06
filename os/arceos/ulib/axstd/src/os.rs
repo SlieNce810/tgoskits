@@ -21,6 +21,7 @@ pub mod arceos {
     #[doc(no_inline)]
     pub use ax_api::modules;
     /// ArceOS host driver registry and firmware discovery capabilities.
+    #[cfg(feature = "rdrive")]
     #[doc(no_inline)]
     pub use ax_driver as driver;
     /// ArceOS per-CPU storage and CPU-pinning capabilities.
@@ -35,6 +36,9 @@ pub mod arceos {
     /// OS-independent task scheduler types and ArceOS runtime operations.
     pub use ax_runtime::{diagnostics, irq, task, thread};
 }
+
+/// Real-time scheduling policy operations and explicit FreeRTOS mappings.
+pub mod rtos;
 
 #[cfg(feature = "std-compat")]
 pub mod libc_compat;

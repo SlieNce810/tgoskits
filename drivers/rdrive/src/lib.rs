@@ -12,17 +12,18 @@
 //! rdrive::reclaim_all_held_by(42);
 //! ```
 
-#[macro_use]
 extern crate alloc;
 #[macro_use]
 extern crate log;
 
+#[cfg(feature = "fdt")]
 use core::ptr::NonNull;
 
 use ax_lazyinit::OnceLock;
 // The registry is not hard-IRQ safe, but it is also used by runtime discovery
 // paths that must not trigger task preemption hooks on lock release.
 use ax_sync::{RawSpinLock, RawSpinLockUnpinnedGuard};
+#[cfg(feature = "fdt")]
 pub use fdt_edit::{Fdt, Phandle};
 use register::{DriverRegister, ProbeLevel, ProbePriority};
 
@@ -57,8 +58,13 @@ static CONTAINER: OnceLock<RawSpinLock<Manager>> = OnceLock::new();
 #[derive(Debug, Clone)]
 pub enum Platform {
     Static,
-    Fdt { addr: NonNull<u8> },
+    #[cfg(feature = "fdt")]
+    Fdt {
+        addr: NonNull<u8>,
+    },
+    #[cfg(feature = "acpi")]
     Acpi(probe::acpi::AcpiRoot),
+    #[cfg(feature = "acpi")]
     AcpiWithoutAml(probe::acpi::AcpiRoot),
 }
 
@@ -67,8 +73,11 @@ unsafe impl Send for Platform {}
 #[derive(Debug, Clone, Copy)]
 pub enum PlatformSource {
     Static,
+    #[cfg(feature = "fdt")]
     Fdt(NonNull<u8>),
+    #[cfg(feature = "acpi")]
     Acpi(probe::acpi::AcpiRoot),
+    #[cfg(feature = "acpi")]
     AcpiWithoutAml(probe::acpi::AcpiRoot),
 }
 
@@ -98,8 +107,11 @@ pub fn with_registry_locked_for_test<T>(f: impl FnOnce() -> T) -> T {
 pub fn init(platform: Platform) -> Result<(), DriverError> {
     match platform {
         Platform::Static => init_sources(&[PlatformSource::Static])?,
+        #[cfg(feature = "fdt")]
         Platform::Fdt { addr } => init_sources(&[PlatformSource::Fdt(addr)])?,
+        #[cfg(feature = "acpi")]
         Platform::Acpi(root) => init_sources(&[PlatformSource::Acpi(root)])?,
+        #[cfg(feature = "acpi")]
         Platform::AcpiWithoutAml(root) => init_sources(&[PlatformSource::AcpiWithoutAml(root)])?,
     }
     Ok(())
@@ -109,7 +121,9 @@ pub fn init_sources(sources: &[PlatformSource]) -> Result<(), DriverError> {
     for source in sources {
         match source {
             PlatformSource::Static => {}
+            #[cfg(feature = "fdt")]
             PlatformSource::Fdt(addr) => probe::fdt::check_addr(*addr)?,
+            #[cfg(feature = "acpi")]
             PlatformSource::Acpi(root) | PlatformSource::AcpiWithoutAml(root) => {
                 probe::acpi::check_root(*root)?
             }
@@ -119,8 +133,11 @@ pub fn init_sources(sources: &[PlatformSource]) -> Result<(), DriverError> {
     for source in sources {
         match source {
             PlatformSource::Static => probe::static_::init()?,
+            #[cfg(feature = "fdt")]
             PlatformSource::Fdt(addr) => probe::fdt::init(*addr)?,
+            #[cfg(feature = "acpi")]
             PlatformSource::Acpi(root) => probe::acpi::init(*root)?,
+            #[cfg(feature = "acpi")]
             PlatformSource::AcpiWithoutAml(root) => probe::acpi::init_without_aml(*root)?,
         }
     }
@@ -197,16 +214,21 @@ fn probe_priority_group(
     priority: ProbePriority,
     stop_if_fail: bool,
 ) -> Result<(), ProbeError> {
+    #[cfg(not(feature = "fdt"))]
+    let _ = priority;
+
     for one in registers {
         probe_backend(one, probe::static_::try_probe_register(one), stop_if_fail)?;
     }
 
+    #[cfg(feature = "fdt")]
     probe_backend_results(
         "fdt",
         probe::fdt::try_probe_registers_by_fdt_order(registers, priority),
         stop_if_fail,
     )?;
 
+    #[cfg(feature = "acpi")]
     for one in registers {
         probe_backend(one, probe::acpi::try_probe_register(one), stop_if_fail)?;
     }
@@ -252,7 +274,9 @@ pub fn probe_all(stop_if_fail: bool) -> Result<(), ProbeError> {
     let unregistered = edit(|manager| manager.unregistered())?;
     probe_system(&unregistered, stop_if_fail)?;
 
+    #[cfg(feature = "pci")]
     debug!("probe pci devices");
+    #[cfg(feature = "pci")]
     probe::pci::probe_with(&unregistered, stop_if_fail)?;
 
     Ok(())
@@ -285,32 +309,39 @@ pub fn get_one<T: DriverGeneric>() -> Option<Device<T>> {
     read(|manager| manager.dev_container.get_one())
 }
 
+#[cfg(feature = "fdt")]
 pub fn fdt_phandle_to_device_id(phandle: Phandle) -> Option<DeviceId> {
     probe::fdt::try_system().and_then(|system| system.phandle_to_device_id(phandle))
 }
 
+#[cfg(feature = "fdt")]
 pub fn fdt_path_to_device_id(path: &str) -> Option<DeviceId> {
     probe::fdt::try_system().and_then(|system| system.path_to_device_id(path))
 }
 
+#[cfg(feature = "fdt")]
 pub fn note_fdt_device_path(path: &str, device_id: DeviceId) -> bool {
     probe::fdt::try_system().is_some_and(|system| system.note_device_path(path, device_id))
 }
 
+#[cfg(feature = "acpi")]
 pub fn acpi_path_to_device_id(path: &str) -> Option<DeviceId> {
     probe::acpi::try_system().and_then(|system| system.path_to_device_id(path))
 }
 
+#[cfg(feature = "acpi")]
 pub fn acpi_resource_address_to_device_id(
     address: probe::acpi::AcpiResourceAddress,
 ) -> Option<DeviceId> {
     probe::acpi::try_system().and_then(|system| system.resource_address_to_device_id(address))
 }
 
+#[cfg(feature = "acpi")]
 pub fn acpi_spcr_console_device_id() -> Option<DeviceId> {
     probe::acpi::spcr_console_device_id()
 }
 
+#[cfg(feature = "fdt")]
 pub fn with_fdt<T>(f: impl FnOnce(&Fdt) -> T) -> Option<T> {
     probe::fdt::try_system().map(|system| f(system.fdt()))
 }
@@ -322,6 +353,7 @@ pub fn with_fdt<T>(f: impl FnOnce(&Fdt) -> T) -> Option<T> {
 /// `with_fdt(Clone::clone)`, which deep-copies the entire blob on every call —
 /// a real cost when hot paths (e.g. concurrent device probes resolving phandles)
 /// call it repeatedly.
+#[cfg(feature = "fdt")]
 pub fn fdt_ref() -> Option<&'static Fdt> {
     probe::fdt::try_system().map(|system| system.fdt())
 }
@@ -347,7 +379,7 @@ pub fn fdt_ref() -> Option<&'static Fdt> {
 ///
 /// # Example
 ///
-/// ```rust,no_run
+/// ```rust,ignore
 /// #![feature(used_with_arg)]
 ///
 /// use rdrive::{driver::*, module_driver, probe::OnProbeError, register::ProbeFdt};

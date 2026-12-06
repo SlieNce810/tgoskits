@@ -49,6 +49,7 @@ pub struct Builder {
     name: Option<String>,
     // The size of the stack for the spawned thread in bytes
     stack_size: Option<usize>,
+    policy: Option<api::AxSchedulePolicy>,
 }
 
 impl Builder {
@@ -58,6 +59,7 @@ impl Builder {
         Builder {
             name: None,
             stack_size: None,
+            policy: None,
         }
     }
 
@@ -70,6 +72,12 @@ impl Builder {
     /// Sets the size of the stack (in bytes) for the new thread.
     pub fn stack_size(mut self, size: usize) -> Builder {
         self.stack_size = Some(size);
+        self
+    }
+
+    /// Sets the scheduling policy for the new thread.
+    pub fn policy(mut self, policy: api::AxSchedulePolicy) -> Builder {
+        self.policy = Some(policy);
         self
     }
 
@@ -113,7 +121,10 @@ impl Builder {
             drop(their_packet);
         };
 
-        let task = api::ax_spawn(main, name, stack_size);
+        let task = match self.policy {
+            Some(policy) => api::ax_spawn_with_policy(main, name, stack_size, policy)?,
+            None => api::ax_spawn(main, name, stack_size),
+        };
         Ok(JoinHandle {
             thread: Thread::from_id(task.id()),
             native: task,
@@ -172,6 +183,11 @@ unsafe impl<T> Send for JoinHandle<T> {}
 unsafe impl<T> Sync for JoinHandle<T> {}
 
 impl<T> JoinHandle<T> {
+    /// Returns the native ArceOS task handle for runtime policy operations.
+    pub(crate) fn api_handle(&self) -> &AxTaskHandle {
+        &self.native
+    }
+
     /// Extracts a handle to the underlying thread.
     pub fn thread(&self) -> &Thread {
         &self.thread

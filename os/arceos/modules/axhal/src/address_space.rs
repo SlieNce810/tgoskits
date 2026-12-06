@@ -106,6 +106,7 @@ impl InstalledAddressSpace {
     }
 
     /// Projects the hardware state without transferring the activation lease.
+    #[cfg(feature = "paging")]
     pub const fn hardware(self) -> ax_cpu::mmu::HardwareAddressSpace {
         ax_cpu::mmu::HardwareAddressSpace::new(self.root, self.hardware_tag)
     }

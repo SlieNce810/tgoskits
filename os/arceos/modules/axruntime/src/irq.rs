@@ -3,6 +3,7 @@ use alloc::string::String;
 
 #[cfg(any(
     target_arch = "loongarch64",
+    target_arch = "riscv32",
     target_arch = "riscv64",
     target_arch = "x86_64",
 ))]
@@ -10,13 +11,16 @@ use ax_hal::irq::CPU_LOCAL_IRQ_DOMAIN;
 #[cfg(any(
     target_arch = "aarch64",
     target_arch = "loongarch64",
+    target_arch = "riscv32",
     target_arch = "riscv64",
     target_arch = "x86_64",
 ))]
 use ax_hal::irq::HwIrq;
 #[cfg(feature = "net")]
 use ax_hal::irq::IrqHandle;
-use ax_hal::irq::{IrqError, IrqId, IrqSource};
+#[cfg(feature = "rdrive")]
+use ax_hal::irq::IrqSource;
+use ax_hal::irq::{IrqError, IrqId};
 
 /// Resolves an explicitly legacy numeric IRQ without truncating it.
 pub fn resolve_legacy_irq(irq: usize) -> Result<IrqId, IrqError> {
@@ -24,6 +28,7 @@ pub fn resolve_legacy_irq(irq: usize) -> Result<IrqId, IrqError> {
 }
 
 /// Resolves a discovered device IRQ binding through the platform IRQ domain.
+#[cfg(feature = "rdrive")]
 pub fn resolve_binding_irq(irq: ax_driver::BindingIrq) -> Result<IrqId, IrqError> {
     if let Some(id) = irq.irq_id() {
         return Ok(id);
@@ -35,6 +40,7 @@ pub fn resolve_binding_irq(irq: ax_driver::BindingIrq) -> Result<IrqId, IrqError
     }
 }
 
+#[cfg(feature = "rdrive")]
 fn resolve_binding_irq_source(source: ax_driver::BindingIrqSource) -> Result<IrqId, IrqError> {
     match source {
         ax_driver::BindingIrqSource::AcpiGsi(gsi) => {
@@ -47,10 +53,13 @@ fn resolve_binding_irq_source(source: ax_driver::BindingIrqSource) -> Result<Irq
     }
 }
 
-#[cfg(any(
-    target_arch = "aarch64",
-    target_arch = "loongarch64",
-    target_arch = "riscv64"
+#[cfg(all(
+    feature = "rdrive",
+    any(
+        target_arch = "aarch64",
+        target_arch = "loongarch64",
+        target_arch = "riscv64"
+    )
 ))]
 fn resolve_fdt_irq_spec(spec: ax_driver::FdtIrqSpec) -> Result<IrqId, IrqError> {
     let mut intc = rdrive::get::<rdif_intc::Intc>(spec.controller)
@@ -62,11 +71,14 @@ fn resolve_fdt_irq_spec(spec: ax_driver::FdtIrqSpec) -> Result<IrqId, IrqError> 
     Ok(translation.id)
 }
 
-#[cfg(not(any(
-    target_arch = "aarch64",
-    target_arch = "loongarch64",
-    target_arch = "riscv64"
-)))]
+#[cfg(all(
+    feature = "rdrive",
+    not(any(
+        target_arch = "aarch64",
+        target_arch = "loongarch64",
+        target_arch = "riscv64"
+    ))
+))]
 fn resolve_fdt_irq_spec(_spec: ax_driver::FdtIrqSpec) -> Result<IrqId, IrqError> {
     Err(IrqError::Unsupported)
 }
@@ -91,7 +103,7 @@ pub fn resolve_percpu_irq(irq: usize) -> IrqId {
     target_arch = "x86_64"
 )))]
 pub fn resolve_percpu_irq(irq: usize) -> IrqId {
-    #[cfg(target_arch = "riscv64")]
+    #[cfg(any(target_arch = "riscv64", target_arch = "riscv32"))]
     {
         const RISCV_INTERRUPT_BIT: usize = 1usize << (usize::BITS as usize - 1);
 

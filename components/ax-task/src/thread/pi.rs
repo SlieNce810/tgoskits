@@ -1,6 +1,8 @@
 //! Task-local PI metadata and scheduler-owned per-lock waiter handles.
 
-use core::sync::atomic::{AtomicU64, Ordering};
+use core::sync::atomic::Ordering;
+
+use kernutil::atomic::AtomicU64;
 
 use crate::{
     runtime::{

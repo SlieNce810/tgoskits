@@ -226,6 +226,7 @@ impl RawConsoleInput {
         Waker::from(Arc::new(InputWake(self.runtime.clone())))
     }
 
+    #[cfg(feature = "rdrive")]
     pub(crate) fn wait_readable_until(&self, ready: impl Fn() -> bool) {
         self.runtime
             .progress

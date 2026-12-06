@@ -40,6 +40,7 @@ extern crate std;
 #[macro_use]
 extern crate ax_log;
 
+#[cfg(feature = "rdrive")]
 extern crate ax_driver as _;
 
 #[cfg(all(target_os = "none", not(feature = "std-compat"), not(test)))]
@@ -56,6 +57,7 @@ mod mp;
 
 mod boot_memory;
 mod bootstrap;
+#[cfg(feature = "rdrive")]
 pub mod cpufreq;
 mod guard;
 #[cfg(feature = "irq-time-accounting")]
@@ -76,21 +78,59 @@ mod clock_event;
 
 mod clock_event_runtime;
 pub mod console;
+#[cfg(feature = "rdrive")]
 mod devices;
 pub mod emergency_console;
 mod error;
 mod fs;
 #[cfg(feature = "display")]
 mod gpu_irq_work;
-#[cfg(not(any(test, feature = "host-test")))]
+#[cfg(all(feature = "dyn-backend", not(any(test, feature = "host-test"))))]
 pub mod handoff;
 mod interrupt_bootstrap;
 #[cfg(any(feature = "ipi", feature = "wake-ipi", test))]
 mod ipi_delivery;
 pub mod irq;
 mod raw_console;
+#[cfg(feature = "rdrive")]
 mod registers;
+#[cfg(feature = "rdrive")]
 pub mod serial;
+#[cfg(not(feature = "rdrive"))]
+pub mod serial {
+    pub mod spsc;
+
+    pub use rdif_serial::{Config, ConfigError, DataBits, Parity, RxFlag, StopBits};
+
+    #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+    pub enum RxItem {
+        Byte { byte: u8, flag: RxFlag },
+        Overrun,
+    }
+
+    impl Default for RxItem {
+        fn default() -> Self {
+            Self::Byte {
+                byte: 0,
+                flag: RxFlag::Normal,
+            }
+        }
+    }
+
+    pub(crate) fn try_publish_record(
+        _meta: ax_log::RecordMeta,
+        _args: core::fmt::Arguments<'_>,
+    ) -> Option<ax_log::PublishStatus> {
+        None
+    }
+
+    pub(crate) fn emergency_write(_args: core::fmt::Arguments<'_>) -> Option<usize> {
+        None
+    }
+
+    #[cfg(feature = "smp")]
+    pub(crate) fn mark_log_wake_ready(_cpu_id: usize) {}
+}
 mod sync_provider;
 
 /// OS-independent scheduler capabilities.

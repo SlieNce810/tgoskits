@@ -32,7 +32,7 @@ ax-alloc = { workspace = true, optional = true }
 ax-cpumask.workspace = true
 ax-display = { workspace = true, optional = true }
 ax-fs-ng = { workspace = true, optional = true }
-ax-hal.workspace = true
+ax-hal = { workspace = true, default-features = false }
 ax-io.workspace = true
 ax-ipi = { workspace = true, optional = true }
 ax-lazyinit.workspace = true
@@ -40,7 +40,7 @@ ax-log.workspace = true
 ax-mm = { workspace = true, optional = true }
 ax-net = { workspace = true, optional = true }
 axpoll.workspace = true
-ax-runtime.workspace = true
+ax-runtime = { workspace = true, default-features = false }
 ax-task.workspace = true
 axklib.workspace = true
 dma-api.workspace = true

@@ -3,6 +3,7 @@ use alloc::{
     format,
     rc::Rc,
     string::{String, ToString},
+    vec,
     vec::Vec,
 };
 use core::{mem::size_of, ptr::NonNull, str::FromStr};
@@ -1294,9 +1295,7 @@ impl System {
                     }
                     let desc = crate::Descriptor {
                         name: register.name,
-                        device_id: DeviceId::new(),
-                        irq_parent: None,
-                        fdt_node: None,
+                        ..crate::Descriptor::new()
                     };
                     let device_id = desc.device_id();
                     let info = AcpiInfo {
@@ -1317,9 +1316,7 @@ impl System {
 
             let desc = crate::Descriptor {
                 name: register.name,
-                device_id: DeviceId::new(),
-                irq_parent: None,
-                fdt_node: None,
+                ..crate::Descriptor::new()
             };
             let info = AcpiInfo {
                 root: self,
@@ -2905,8 +2902,10 @@ mod tests {
     mod pci_config;
 
     use alloc::{
+        format,
         string::{String, ToString},
         sync::Arc,
+        vec,
         vec::Vec,
     };
     use core::str::FromStr;

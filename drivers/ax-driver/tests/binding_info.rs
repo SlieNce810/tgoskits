@@ -1,39 +1,52 @@
+#![cfg(any(feature = "fdt", feature = "pci"))]
+
 mod common;
 
+#[cfg(feature = "fdt")]
 use std::{ptr::NonNull, sync::Mutex};
 
 #[cfg(feature = "pci")]
 use ax_driver::PciIrqRequirement;
+#[cfg(all(feature = "fdt", feature = "acpi"))]
+use ax_driver::binding_info_from_acpi_route;
 #[cfg(feature = "pci")]
 use ax_driver::binding_info_from_pci;
+#[cfg(feature = "fdt")]
 use ax_driver::{
-    BindingIrq, BindingIrqSource, binding_info_from_acpi_route, binding_info_from_fdt,
-    binding_irq_from_named_fdt_interrupt,
+    BindingIrq, BindingIrqSource, binding_info_from_fdt, binding_irq_from_named_fdt_interrupt,
 };
+#[cfg(feature = "fdt")]
 use fdt_edit::{Fdt, Node, Phandle, Property};
+#[cfg(feature = "fdt")]
+use rdif_intc::{AcpiGsiController, AcpiGsiRoute, AcpiIrqPolarity, AcpiIrqTrigger};
 #[cfg(feature = "pci")]
 use rdrive::probe::pci::{PciAddress, PciInfo};
+#[cfg(feature = "fdt")]
 use rdrive::{
     DriverGeneric, Platform,
-    probe::{
-        OnProbeError,
-        acpi::{AcpiGsiController, AcpiGsiRoute, AcpiIrqPolarity, AcpiIrqTrigger},
-    },
+    probe::OnProbeError,
     register::{DriverRegister, ProbeFdt, ProbeKind, ProbeLevel, ProbePriority},
 };
 
+#[cfg(feature = "fdt")]
 static CAPTURED_IRQ: Mutex<Option<Option<BindingIrq>>> = Mutex::new(None);
+#[cfg(feature = "fdt")]
 static SETUP_SPECIFIER: Mutex<Option<Vec<u32>>> = Mutex::new(None);
+#[cfg(all(feature = "fdt", feature = "acpi"))]
 static SETUP_ACPI_ROUTE: Mutex<Option<AcpiGsiRoute>> = Mutex::new(None);
+#[cfg(feature = "fdt")]
 static RDRIVE_TEST_LOCK: Mutex<()> = Mutex::new(());
 
+#[cfg(feature = "fdt")]
 const TEST_INTC_DOMAIN: irq_framework::IrqDomainId = irq_framework::IrqDomainId(0);
 
+#[cfg(feature = "fdt")]
 static TEST_INTC_PROBE_KINDS: &[ProbeKind] = &[ProbeKind::Fdt {
     compatibles: &["test,intc"],
     on_probe: register_test_intc,
 }];
 
+#[cfg(feature = "fdt")]
 static TEST_DEVICE_PROBE_KINDS: &[ProbeKind] = &[ProbeKind::Fdt {
     compatibles: &["test,binding-info"],
     on_probe: capture_binding_info,
@@ -77,6 +90,7 @@ fn required_pci_binding_info_reports_unresolved_irq() {
     assert!(err.to_string().contains("failed to resolve IRQ"));
 }
 
+#[cfg(feature = "fdt")]
 #[test]
 fn fdt_binding_info_carries_first_irq_specifier_without_setup() {
     let _guard = RDRIVE_TEST_LOCK.lock().unwrap();
@@ -102,6 +116,7 @@ fn fdt_binding_info_carries_first_irq_specifier_without_setup() {
     assert_eq!(*SETUP_SPECIFIER.lock().unwrap(), None);
 }
 
+#[cfg(feature = "fdt")]
 #[test]
 fn named_fdt_interrupt_binding_selects_matching_specifier() {
     let _guard = RDRIVE_TEST_LOCK.lock().unwrap();
@@ -127,6 +142,7 @@ fn named_fdt_interrupt_binding_selects_matching_specifier() {
     assert_eq!(*SETUP_SPECIFIER.lock().unwrap(), None);
 }
 
+#[cfg(all(feature = "fdt", feature = "acpi"))]
 #[test]
 fn acpi_binding_info_preserves_route_without_setup() {
     let _guard = RDRIVE_TEST_LOCK.lock().unwrap();
@@ -154,14 +170,17 @@ fn acpi_binding_info_preserves_route_without_setup() {
     );
 }
 
+#[cfg(feature = "fdt")]
 struct TestIntc;
 
+#[cfg(feature = "fdt")]
 impl DriverGeneric for TestIntc {
     fn name(&self) -> &str {
         "test-intc"
     }
 }
 
+#[cfg(feature = "fdt")]
 impl rdif_intc::Interface for TestIntc {
     fn supports_acpi_gsi(&self, route: &AcpiGsiRoute) -> bool {
         *route == acpi_route()
@@ -191,11 +210,17 @@ impl rdif_intc::Interface for TestIntc {
         _translation: &rdif_intc::IrqTranslation,
         route: &AcpiGsiRoute,
     ) -> Result<(), rdif_intc::IrqError> {
-        *SETUP_ACPI_ROUTE.lock().unwrap() = Some(*route);
+        #[cfg(feature = "acpi")]
+        {
+            *SETUP_ACPI_ROUTE.lock().unwrap() = Some(*route);
+        }
+        #[cfg(not(feature = "acpi"))]
+        let _ = route;
         Ok(())
     }
 }
 
+#[cfg(feature = "fdt")]
 fn register_test_intc(probe: ProbeFdt<'_>) -> Result<(), OnProbeError> {
     probe
         .into_platform_device()
@@ -203,6 +228,7 @@ fn register_test_intc(probe: ProbeFdt<'_>) -> Result<(), OnProbeError> {
     Ok(())
 }
 
+#[cfg(feature = "fdt")]
 fn ensure_rdrive_fdt_initialized() {
     if !rdrive::is_initialized() {
         let fdt_data = Box::leak(Box::new(minimal_irq_fdt().encode()));
@@ -211,6 +237,7 @@ fn ensure_rdrive_fdt_initialized() {
     }
 }
 
+#[cfg(feature = "fdt")]
 fn ensure_rdrive_test_intc() {
     ensure_rdrive_fdt_initialized();
     let controller = rdrive::fdt_phandle_to_device_id(Phandle::from(1)).unwrap();
@@ -226,11 +253,13 @@ fn ensure_rdrive_test_intc() {
     rdrive::probe_all(true).unwrap();
 }
 
+#[cfg(feature = "fdt")]
 fn capture_binding_info(probe: ProbeFdt<'_>) -> Result<(), OnProbeError> {
     *CAPTURED_IRQ.lock().unwrap() = Some(binding_info_from_fdt(probe.info())?.irq_cloned());
     Ok(())
 }
 
+#[cfg(feature = "fdt")]
 fn minimal_irq_fdt() -> Fdt {
     let mut fdt = Fdt::new();
     let root = fdt.root_id();
@@ -274,6 +303,7 @@ fn minimal_irq_fdt() -> Fdt {
     fdt
 }
 
+#[cfg(feature = "fdt")]
 fn acpi_route() -> AcpiGsiRoute {
     AcpiGsiRoute {
         gsi: 32,
@@ -287,6 +317,7 @@ fn acpi_route() -> AcpiGsiRoute {
     }
 }
 
+#[cfg(feature = "fdt")]
 fn prop_u32s(name: &str, values: &[u32]) -> Property {
     let mut data = Vec::new();
     for value in values {
@@ -295,6 +326,7 @@ fn prop_u32s(name: &str, values: &[u32]) -> Property {
     Property::new(name, data)
 }
 
+#[cfg(feature = "fdt")]
 fn prop_strs(name: &str, values: &[&str]) -> Property {
     let mut data = Vec::new();
     for value in values {

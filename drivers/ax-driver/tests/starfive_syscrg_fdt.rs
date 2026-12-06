@@ -1,4 +1,4 @@
-#![cfg(feature = "starfive-soc")]
+#![cfg(all(feature = "fdt", feature = "starfive-soc"))]
 
 mod common;
 

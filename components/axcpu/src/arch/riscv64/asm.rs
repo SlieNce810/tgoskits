@@ -1,14 +1,13 @@
 //! Wrapper functions for assembly instructions.
 
+#[cfg(feature = "paging")]
 use ax_memory_addr::{PhysAddr, VirtAddr};
-use riscv::{
-    asm,
-    register::{satp, sstatus, stvec},
-};
+use riscv::register::{sstatus, stvec};
+#[cfg(feature = "paging")]
+use riscv::{asm, register::satp};
 
-#[cfg(kernel_tls)]
-use crate::KernelTlsBase;
-#[cfg(feature = "uspace")]
+pub use super::super::riscv::asm::*;
+#[cfg(all(feature = "paging", feature = "uspace"))]
 use crate::mmu::HardwareAddressSpace;
 
 /// Probes the implemented SATP ASID width and returns its capacity, including
@@ -17,6 +16,7 @@ use crate::mmu::HardwareAddressSpace;
 /// The write/readback probe is restored immediately
 /// and followed by a complete fence because probing itself can create tagged
 /// TLB state.
+#[cfg(feature = "paging")]
 pub fn address_space_tag_capacity() -> u32 {
     let irq = crate::interrupt::irqs_enabled();
     crate::interrupt::disable_irqs();
@@ -37,7 +37,7 @@ pub fn address_space_tag_capacity() -> u32 {
         .unwrap_or(1)
 }
 
-#[cfg(feature = "uspace")]
+#[cfg(all(feature = "paging", feature = "uspace"))]
 fn flush_tlb_asid(asid: u16) {
     // A literal x0 in rs1 means every address; the register in rs2 selects one
     // ASID. Passing numeric zero through the generic wrapper would select ASID
@@ -61,7 +61,7 @@ fn flush_tlb_asid(asid: u16) {
 ///
 /// The caller must own the current CPU with interrupts disabled and the root
 /// must remain alive for the complete activation lease.
-#[cfg(feature = "uspace")]
+#[cfg(all(feature = "paging", feature = "uspace"))]
 pub unsafe fn install_user_address_space(address_space: HardwareAddressSpace) {
     // The allocator issues `Tagged` only after the BSP SATP write/readback
     // probe passes Linux's ASID-count threshold. RISC-V requires secondary
@@ -103,26 +103,6 @@ pub fn irqs_enabled() -> bool {
     sstatus::read().sie()
 }
 
-/// Relaxes the current CPU and waits for interrupts.
-///
-/// It must be called with interrupts enabled, otherwise it will never return.
-#[inline]
-pub fn wait_for_irqs() {
-    riscv::asm::wfi()
-}
-
-/// Waits for an interrupt after the caller masks local IRQ delivery.
-///
-/// RISC-V `WFI` may resume for a locally enabled pending interrupt regardless
-/// of global `SIE`. Keeping `SIE` clear through `WFI` closes the scheduler
-/// wake-loss window. The function returns with local IRQs enabled.
-#[inline]
-pub fn wait_for_irqs_disabled() {
-    debug_assert!(!irqs_enabled());
-    riscv::asm::wfi();
-    enable_irqs();
-}
-
 /// Halt the current CPU.
 #[inline]
 pub fn halt() {
@@ -136,6 +116,7 @@ pub fn halt() {
 /// kernel space, so this operation is the same as [`read_kernel_page_table`].
 ///
 /// Returns the physical address of the page table root.
+#[cfg(feature = "paging")]
 #[inline]
 pub fn read_user_page_table() -> PhysAddr {
     pa!(satp::read().ppn() << 12)
@@ -147,6 +128,7 @@ pub fn read_user_page_table() -> PhysAddr {
 /// kernel space, so this operation is the same as [`read_user_page_table`].
 ///
 /// Returns the physical address of the page table root.
+#[cfg(feature = "paging")]
 #[inline]
 pub fn read_kernel_page_table() -> PhysAddr {
     read_user_page_table()
@@ -163,6 +145,7 @@ pub fn read_kernel_page_table() -> PhysAddr {
 /// # Safety
 ///
 /// This function is unsafe as it changes the virtual memory address space.
+#[cfg(feature = "paging")]
 #[inline]
 pub unsafe fn write_user_page_table(root_paddr: PhysAddr) {
     let mode = satp::read().mode();
@@ -180,21 +163,17 @@ pub unsafe fn write_user_page_table(root_paddr: PhysAddr) {
 /// # Safety
 ///
 /// This function is unsafe as it changes the virtual memory address space.
+#[cfg(feature = "paging")]
 #[inline]
 pub unsafe fn write_kernel_page_table(root_paddr: PhysAddr) {
     unsafe { write_user_page_table(root_paddr) };
-}
-
-/// Flushes the entire instruction cache.
-#[inline]
-pub fn flush_icache_all() {
-    riscv::asm::fence_i();
 }
 
 /// Flushes the TLB.
 ///
 /// If `vaddr` is [`None`], flushes the entire TLB. Otherwise, flushes the TLB
 /// entry that maps the given virtual address.
+#[cfg(feature = "paging")]
 #[inline]
 pub fn flush_tlb(vaddr: Option<VirtAddr>) {
     if let Some(vaddr) = vaddr {
@@ -216,6 +195,7 @@ pub fn flush_tlb(vaddr: Option<VirtAddr>) {
 ///
 /// RISC-V permits implementations to cache invalid entries, so an `SFENCE.VMA`
 /// is required after turning an invalid entry into a valid one.
+#[cfg(feature = "paging")]
 #[inline]
 pub fn update_mmu_cache(vaddr: VirtAddr) {
     flush_tlb(Some(vaddr));
@@ -235,41 +215,12 @@ pub unsafe fn write_trap_vector_base(stvec: usize) {
     unsafe { stvec::write(reg) }
 }
 
-/// Reads the current task's kernel thread pointer (`tp`).
-///
-/// The value is task-owned kernel TLS. CPU-local state is anchored by
-/// `sscratch` and must not be inferred from this register.
-#[inline]
-#[cfg(kernel_tls)]
-pub fn read_thread_pointer() -> KernelTlsBase {
-    KernelTlsBase::new(super::registers::read_tp())
-}
-
-/// Writes the current task's kernel thread pointer (`tp`).
-///
-/// The value is task-owned kernel TLS. CPU-local state is anchored by
-/// `sscratch` and must not be installed through this API.
-///
-/// # Safety
-///
-/// The caller must ensure that `tls_base` belongs to the execution context
-/// currently being installed and remains valid while that context can run.
-#[inline]
-#[cfg(kernel_tls)]
-pub unsafe fn write_thread_pointer(tls_base: KernelTlsBase) {
-    // SAFETY: this TLS boundary owns the raw register transition.
-    unsafe { super::registers::write_tp(tls_base.as_usize()) }
-}
-
 #[cfg(feature = "uspace")]
 core::arch::global_asm!(
     include_asm_macros!(),
     include_str!("user_copy.S"),
     include_str!("user_atomic.S"),
 );
-
-#[cfg(feature = "exception-table")]
-core::arch::global_asm!(include_str!("kernel_copy.S"));
 
 #[cfg(feature = "uspace")]
 unsafe extern "C" {

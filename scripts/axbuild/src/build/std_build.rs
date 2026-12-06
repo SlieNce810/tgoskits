@@ -612,6 +612,8 @@ pub(super) fn short_content_hash(contents: &str) -> String {
 }
 
 pub(super) fn set_executable(path: &Path) -> anyhow::Result<()> {
+    #[cfg(not(unix))]
+    let _ = path;
     #[cfg(unix)]
     {
         let mut permissions = fs::metadata(path)?.permissions();

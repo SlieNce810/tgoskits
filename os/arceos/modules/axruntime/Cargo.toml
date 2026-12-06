@@ -8,7 +8,7 @@ repository = "https://github.com/rcore-os/tgoskits"
 version = "0.13.5"
 
 [features]
-default = []
+default = ["dyn-backend", "dtb", "rdrive"]
 
 ext-ld = []
 std-compat = []
@@ -31,7 +31,18 @@ wake-ipi = ["dep:ax-ipi", "ax-hal/ipi"]
 qperf-metrics = ["ax-task/qperf-metrics"]
 fp-simd = ["ax-hal/fp-simd"]
 paging = ["ax-hal/paging", "dep:ax-mm"]
-rtc = ["ax-hal/rtc", "ax-driver/rtc"]
+dyn-backend = ["ax-hal/dyn-backend", "rdrive"]
+dtb = ["ax-hal/dtb"]
+tlsf = ["ax-alloc/tlsf", "axklib/tlsf"]
+axplat-riscv32-qemu-virt = ["ax-hal/axplat-riscv32-qemu-virt"]
+rdrive = [
+  "dep:ax-driver",
+  "ax-driver/serial",
+  "dep:rdrive",
+  "dep:rdif-cpufreq",
+  "dep:rdif-intc",
+]
+rtc = ["rdrive", "ax-hal/rtc", "ax-driver/rtc", "dep:chrono"]
 efi = ["ax-hal/efi"]
 efi-handoff = ["ax-hal/efi-handoff"]
 smp = ["ax-hal/smp", "ax-task/smp", "wake-ipi"]
@@ -43,9 +54,10 @@ vmap-task-stack = ["ipi", "paging"]
 # Request kernel TLS; `uspace` takes precedence and disables kernel TLS.
 tls = ["ax-hal/tls"]
 
-display = ["paging", "dep:ax-gpu", "ax-driver/gpu"]
+display = ["paging", "rdrive", "dep:ax-gpu", "ax-driver/gpu"]
 fs = [
   "paging",
+  "rdrive",
   "dep:ax-fs-ng",
   "dep:ax-block",
   "ax-fs-ng/vfs",
@@ -61,9 +73,10 @@ starry-init = ["fs"]
 deferred-rootfs = ["fs"]
 ext4fs = ["fs", "dep:axfs-backends", "axfs-backends/ext4", "axfs-backends/vfs"]
 fatfs = ["fs", "dep:axfs-backends", "axfs-backends/fat"]
-input = ["paging", "dep:ax-input", "ax-driver/input"]
+input = ["paging", "rdrive", "dep:ax-input", "ax-driver/input"]
 net = [
   "paging",
+  "rdrive",
   "dep:ax-net",
   "dep:rd-net",
   "ax-driver/net",
@@ -76,12 +89,12 @@ ax-cpu.workspace = true
 ax-crate-interface = {workspace = true}
 ax-ctor-bare = {workspace = true}
 ax-gpu = {workspace = true, optional = true}
-ax-driver = {workspace = true, features = ["serial"]}
+ax-driver = {workspace = true, default-features = false, optional = true}
 ax-fs-ng = {workspace = true, optional = true}
 axfs-backends = {workspace = true, optional = true}
 ax-block = { workspace = true, optional = true }
 axfs-ng-vfs = {workspace = true, optional = true}
-ax-hal = {workspace = true}
+ax-hal = {workspace = true, default-features = false}
 ax-input = {workspace = true, optional = true}
 ax-ipi = {workspace = true, optional = true}
 ax-lazyinit = {workspace = true}
@@ -98,18 +111,19 @@ axbacktrace = {workspace = true}
 axpoll.workspace = true
 axpoll-set.workspace = true
 axklib.workspace = true
+kernutil.workspace = true
 axpanic = {workspace = true}
 cfg-if = {workspace = true}
-chrono = {version = "0.4", default-features = false}
+chrono = {version = "0.4", default-features = false, optional = true}
 dma-api.workspace = true
 indoc = "2"
 irq-framework = { workspace = true }
 rdif-block = { workspace = true, optional = true }
-rdif-cpufreq.workspace = true
-rdif-intc.workspace = true
+rdif-cpufreq = { workspace = true, optional = true }
+rdif-intc = { workspace = true, optional = true }
 rdif-serial.workspace = true
 rd-net = { workspace = true, optional = true }
-rdrive.workspace = true
+rdrive = { workspace = true, default-features = false, optional = true }
 thiserror.workspace = true
 
 [build-dependencies]

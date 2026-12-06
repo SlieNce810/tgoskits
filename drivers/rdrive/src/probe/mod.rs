@@ -1,13 +1,19 @@
+#[cfg(feature = "fdt")]
+use alloc::format;
 use alloc::{
     boxed::Box,
     string::{String, ToString},
 };
 use core::error::Error;
 
+#[cfg(feature = "fdt")]
 use fdt_raw::FdtError;
 
+#[cfg(feature = "acpi")]
 pub mod acpi;
+#[cfg(feature = "fdt")]
 pub mod fdt;
+#[cfg(feature = "pci")]
 pub mod pci;
 pub mod static_;
 
@@ -25,6 +31,7 @@ pub enum ProbeError {
     Unsupported(&'static str),
 }
 
+#[cfg(feature = "fdt")]
 impl From<FdtError> for ProbeError {
     fn from(value: FdtError) -> Self {
         Self::Fdt(format!("{value:?}"))
@@ -45,6 +52,7 @@ pub enum OnProbeError {
     Unsupported(&'static str),
 }
 
+#[cfg(feature = "fdt")]
 impl From<FdtError> for OnProbeError {
     fn from(value: FdtError) -> Self {
         Self::Fdt(format!("{value:?}"))

@@ -1,45 +1,48 @@
 //! Wrapper functions for assembly instructions.
 
-use core::arch::{
-    asm,
-    x86_64::{__cpuid, __cpuid_count},
-};
+use core::arch::asm;
+#[cfg(feature = "paging")]
+use core::arch::x86_64::{__cpuid, __cpuid_count};
 
+#[cfg(feature = "paging")]
 use ax_memory_addr::{MemoryAddr, PhysAddr, VirtAddr};
 #[cfg(kernel_tls)]
 use x86::msr;
+#[cfg(feature = "paging")]
 use x86::{controlregs, tlb};
-#[cfg(feature = "uspace")]
+use x86_64::instructions::interrupts;
+#[cfg(all(feature = "paging", feature = "uspace"))]
 use x86_64::instructions::tlb::Pcid;
-use x86_64::instructions::{
-    interrupts,
-    tlb::{InvPcidCommand, flush_pcid},
-};
+#[cfg(feature = "paging")]
+use x86_64::instructions::tlb::{InvPcidCommand, flush_pcid};
 
 #[cfg(kernel_tls)]
 use crate::KernelTlsBase;
-#[cfg(feature = "uspace")]
+#[cfg(all(feature = "paging", feature = "uspace"))]
 use crate::mmu::HardwareAddressSpace;
 
+#[cfg(feature = "paging")]
 const PCID_CAPACITY: u32 = 1 << 12;
-#[cfg(feature = "uspace")]
+#[cfg(all(feature = "paging", feature = "uspace"))]
 const CR3_NOFLUSH: u64 = 1 << 63;
 
+#[cfg(feature = "paging")]
 fn pcid_invpcid_supported() -> bool {
     __cpuid(1).ecx & (1 << 17) != 0 && invpcid_supported()
 }
 
+#[cfg(feature = "paging")]
 fn invpcid_supported() -> bool {
     __cpuid(0).eax >= 7 && __cpuid_count(7, 0).ebx & (1 << 10) != 0
 }
 
-#[cfg(feature = "uspace")]
+#[cfg(all(feature = "paging", feature = "uspace"))]
 fn pcid_enabled() -> bool {
     // SAFETY: this backend executes at CPL0.
     unsafe { controlregs::cr4() }.contains(controlregs::Cr4::CR4_ENABLE_PCID)
 }
 
-#[cfg(feature = "uspace")]
+#[cfg(all(feature = "paging", feature = "uspace"))]
 fn ensure_pcid_enabled() -> bool {
     if !pcid_invpcid_supported() {
         return false;
@@ -67,6 +70,7 @@ fn ensure_pcid_enabled() -> bool {
 ///
 /// Linux enables PCID only when PCID, INVPCID, and global pages are all
 /// available. Returning one selects the architecture-neutral full-flush path.
+#[cfg(feature = "paging")]
 pub fn address_space_tag_capacity() -> u32 {
     {
         // SAFETY: this capability is queried after privileged CPU initialization.
@@ -91,7 +95,7 @@ pub fn address_space_tag_capacity() -> u32 {
 ///
 /// The caller must own the current CPU with interrupts disabled and the root
 /// must remain alive for the complete activation lease.
-#[cfg(feature = "uspace")]
+#[cfg(all(feature = "paging", feature = "uspace"))]
 pub unsafe fn install_user_address_space(address_space: HardwareAddressSpace) {
     {
         let root = address_space.root().as_usize() as u64;
@@ -173,6 +177,7 @@ pub fn halt() {
 /// kernel space, so this operation is the same as [`read_kernel_page_table`].
 ///
 /// Returns the physical address of the page table root.
+#[cfg(feature = "paging")]
 #[inline]
 pub fn read_user_page_table() -> PhysAddr {
     pa!(unsafe { controlregs::cr3() } as usize).align_down_4k()
@@ -184,6 +189,7 @@ pub fn read_user_page_table() -> PhysAddr {
 /// kernel space, so this operation is the same as [`read_user_page_table`].
 ///
 /// Returns the physical address of the page table root.
+#[cfg(feature = "paging")]
 #[inline]
 pub fn read_kernel_page_table() -> PhysAddr {
     read_user_page_table()
@@ -200,6 +206,7 @@ pub fn read_kernel_page_table() -> PhysAddr {
 /// # Safety
 ///
 /// This function is unsafe as it changes the virtual memory address space.
+#[cfg(feature = "paging")]
 #[inline]
 pub unsafe fn write_user_page_table(root_paddr: PhysAddr) {
     unsafe { controlregs::cr3_write(root_paddr.as_usize() as _) }
@@ -216,6 +223,7 @@ pub unsafe fn write_user_page_table(root_paddr: PhysAddr) {
 /// # Safety
 ///
 /// This function is unsafe as it changes the virtual memory address space.
+#[cfg(feature = "paging")]
 #[inline]
 pub unsafe fn write_kernel_page_table(root_paddr: PhysAddr) {
     unsafe { write_user_page_table(root_paddr) }
@@ -225,6 +233,7 @@ pub unsafe fn write_kernel_page_table(root_paddr: PhysAddr) {
 ///
 /// If `vaddr` is [`None`], flushes the entire TLB. Otherwise, flushes the TLB
 /// entry that maps the given virtual address.
+#[cfg(feature = "paging")]
 #[inline]
 pub fn flush_tlb(vaddr: Option<VirtAddr>) {
     if let Some(vaddr) = vaddr {
@@ -239,6 +248,7 @@ pub fn flush_tlb(vaddr: Option<VirtAddr>) {
     }
 }
 
+#[cfg(feature = "paging")]
 fn flush_tlb_without_invpcid() {
     let restore_irqs = irqs_enabled();
     disable_irqs();
@@ -266,6 +276,7 @@ fn flush_tlb_without_invpcid() {
 /// before retrying the faulting instruction.
 ///
 /// x86 does not cache invalid leaf entries, so the page-table write is enough.
+#[cfg(feature = "paging")]
 #[inline]
 pub fn update_mmu_cache(_vaddr: VirtAddr) {}
 

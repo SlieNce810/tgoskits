@@ -13,34 +13,152 @@ version = "0.25.0"
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(axtest)'] }
 
 [dependencies]
-acpi.workspace = true
+acpi = { workspace = true, optional = true }
 ax-sync = { workspace = true }
 ax-lazyinit.workspace = true
-fdt-edit.workspace = true
-fdt-raw.workspace = true
+kernutil.workspace = true
+fdt-edit = { workspace = true, optional = true }
+fdt-raw = { workspace = true, optional = true }
 log = "0.4"
-mmio-api.workspace = true
+mmio-api = { workspace = true, optional = true }
 paste = "1"
 thiserror = { version = "2", default-features = false }
 
-pcie.workspace = true
+pcie = { workspace = true, optional = true }
 
 rdif-base = { workspace = true }
-rdif-clk = { workspace = true }
-rdif-pinctrl = { workspace = true, features = ["fdt"] }
-rdif-power = { workspace = true }
-rdif-reset = { workspace = true }
+rdif-clk = { workspace = true, optional = true }
+rdif-pinctrl = { workspace = true, optional = true }
+rdif-power = { workspace = true, optional = true }
+rdif-reset = { workspace = true, optional = true }
 rdrive-macros.workspace = true
-rdif-pcie = { workspace = true }
-rdif-iommu = { workspace = true }
+rdif-pcie = { workspace = true, optional = true }
+rdif-iommu = { workspace = true, optional = true }
 
 [target.'cfg(target_arch = "x86_64")'.dependencies]
-x86.workspace = true
+x86 = { workspace = true, optional = true }
 
 [features]
+default = ["acpi", "fdt", "pci"]
+acpi = ["dep:acpi", "dep:x86", "pci"]
+fdt = [
+    "dep:fdt-edit",
+    "dep:fdt-raw",
+    "dep:rdif-clk",
+    "dep:rdif-pinctrl",
+    "dep:rdif-power",
+    "dep:rdif-reset",
+    "rdif-pinctrl/fdt",
+]
+pci = ["dep:mmio-api", "dep:pcie", "dep:rdif-pcie", "dep:rdif-iommu"]
 # Pull ax-sync's host-test interface for the crate's host-test composition.
 host-test = ["ax-sync/host-test"]
 
 [dev-dependencies]
 ax-crate-interface.workspace = true
 ax-sync = { path = "../../os/arceos/modules/axsync", features = ["host-test"] }
+
+[[test]]
+name = "fdt_assigned_clocks_best_effort"
+path = "tests/fdt_assigned_clocks_best_effort.rs"
+required-features = ["fdt"]
+
+[[test]]
+name = "fdt_child_clock_provider"
+path = "tests/fdt_child_clock_provider.rs"
+required-features = ["fdt"]
+
+[[test]]
+name = "fdt_child_provider_atomic"
+path = "tests/fdt_child_provider_atomic.rs"
+required-features = ["fdt"]
+
+[[test]]
+name = "fdt_clock_provider_assigned"
+path = "tests/fdt_clock_provider_assigned.rs"
+required-features = ["fdt"]
+
+[[test]]
+name = "fdt_clock"
+path = "tests/fdt_clock.rs"
+required-features = ["fdt"]
+
+[[test]]
+name = "fdt_level_order"
+path = "tests/fdt_level_order.rs"
+required-features = ["fdt"]
+
+[[test]]
+name = "fdt_pinctrl_error"
+path = "tests/fdt_pinctrl_error.rs"
+required-features = ["fdt"]
+
+[[test]]
+name = "fdt_pinctrl"
+path = "tests/fdt_pinctrl.rs"
+required-features = ["fdt"]
+
+[[test]]
+name = "fdt_power"
+path = "tests/fdt_power.rs"
+required-features = ["fdt"]
+
+[[test]]
+name = "fdt_priority_order"
+path = "tests/fdt_priority_order.rs"
+required-features = ["fdt"]
+
+[[test]]
+name = "fdt_probe"
+path = "tests/fdt_probe.rs"
+required-features = ["fdt"]
+
+[[test]]
+name = "fdt_ref"
+path = "tests/fdt_ref.rs"
+required-features = ["fdt"]
+
+[[test]]
+name = "fdt_reset"
+path = "tests/fdt_reset.rs"
+required-features = ["fdt"]
+
+[[test]]
+name = "fdt_resource_prepare_error"
+path = "tests/fdt_resource_prepare_error.rs"
+required-features = ["fdt"]
+
+[[test]]
+name = "fdt_resource_prepare_missing_provider"
+path = "tests/fdt_resource_prepare_missing_provider.rs"
+required-features = ["fdt"]
+
+[[test]]
+name = "fdt_resource_prepare_optional_providers"
+path = "tests/fdt_resource_prepare_optional_providers.rs"
+required-features = ["fdt"]
+
+[[test]]
+name = "fdt_resource_prepare_power_cells"
+path = "tests/fdt_resource_prepare_power_cells.rs"
+required-features = ["fdt"]
+
+[[test]]
+name = "fdt_resource_prepare_regulator_error"
+path = "tests/fdt_resource_prepare_regulator_error.rs"
+required-features = ["fdt"]
+
+[[test]]
+name = "fdt_resource_prepare_zero_cell_clock"
+path = "tests/fdt_resource_prepare_zero_cell_clock.rs"
+required-features = ["fdt"]
+
+[[test]]
+name = "fdt_resource_prepare"
+path = "tests/fdt_resource_prepare.rs"
+required-features = ["fdt"]
+
+[[test]]
+name = "init_sources"
+path = "tests/init_sources.rs"
+required-features = ["acpi", "fdt"]

@@ -45,6 +45,34 @@ QEMU `hostfwd` 发 `GET /api/v1/ota/status` 才能证明客户端可访问。
 
 本文件记录 LoongArch 动态统一可扩展固件接口平台启动、someboot 对称多处理、StarryOS 测试和 Axvisor LoongArch 虚拟化扩展 QEMU 冒烟测试的项目经验。
 
+## RV32 M-mode 静态平台
+
+`riscv32imac-unknown-none-elf` 的 QEMU virt 路径直接从 `0x8000_0000` 的
+`-bios none` 入口运行，平台 crate `axplat-riscv32-qemu-virt` 自己安装
+CPU-local 模板、M-mode `mtvec`、NS16550、CLINT、PLIC 和 SiFive Test
+Finisher。该路径不解析 DTB、不启用 `axplat-dyn`、ACPI、FDT、buddy-slab 或
+页表；`ax-cpu` 在 RV32 下只提供 M-mode 陷阱、整数上下文切换和无 MMU 能力，
+误开 `paging`、`uspace` 或 `virtualization` 必须在编译期失败。
+
+启动排查顺序：先确认链接脚本包含 `.percpu.init`、`.percpu.align`、
+`.percpu.template`、`.bss` 清零和静态启动栈；再确认 `_start` 完成
+`__percpu_initialize_layout` 与 `cpu_local::install_cpu_area` 后才进入
+`ax_plat::call_main`。若只看到 ArceOS banner 而看不到应用标记，检查
+CLINT `mtime/mtimecmp` 的 32 位高低字读写、`mie.MTIE`、`mcause=7` 分发和
+M-mode `mret`，不要用 S-mode CSR 或假页表代替。链接验收使用
+`llvm-nm`/`llvm-readelf` 确认没有 `R_RISCV_RELATIVE`、`PT_TLS`、DTB、ACPI
+或动态平台符号；构建使用固定 JSON 目标和静态 `-Tlink.x`，不得注入 PIE。
+
+`scripts/axbuild` 通过 `BareKernelLinkMode::Static` 为静态 RV32 freestanding
+构建提供 `-Clink-args=--gc-sections` 与 `-Clink-args=-Tlink.x`（不注入
+`-Crelocation-model=pic`、`-Clink-args=-pie`、`-Clink-args=-u _head` 或
+`-Clink-args=-Tlinker.x`），解析 `scripts/targets/bare/riscv32imac-unknown-none-elf.json`
+并默认设置 `AX_PLATFORM_CRATE=axplat_riscv32_qemu_virt`（保留显式覆盖），同时开启
+`to_bin` 供 `qemu-system-riscv32 -machine virt -bios none -nographic` 加载。
+`riscv32` 仅接入 ArceOS 裸机路径（`--preset qemu-riscv32` 选择
+`rv32-freestanding-smoke`），不接入 `std`、StarryOS、Axvisor、交叉编译测试、
+Linux rootfs 或 direct QEMU 宿主 initramfs（跳过 `AXBT` initramfs 注入）。
+
 ## 分层映射
 
 | 层 | 常见文件 | 必须一致的内容 |

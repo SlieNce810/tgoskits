@@ -792,7 +792,6 @@ dependencies = [
  "ax-sync",
  "axbacktrace",
  "buddy-slab-allocator",
- "cfg-if",
  "log",
  "rlsf",
  "strum 0.27.2",
@@ -1091,14 +1090,15 @@ dependencies = [
  "ax-sync",
  "axbacktrace",
  "axplat-dyn",
+ "axplat-riscv32-qemu-virt",
  "cfg-if",
  "cpu-local",
  "fdt-parser",
  "heapless",
+ "kernutil",
  "log",
  "page-table-generic",
  "quote",
- "rdrive",
  "thiserror 2.0.21",
 ]
 
@@ -1242,6 +1242,7 @@ dependencies = [
  "ax-lazyinit",
  "ax-percpu-macros",
  "cpu-local",
+ "kernutil",
  "thiserror 2.0.21",
 ]
 
@@ -1267,6 +1268,7 @@ dependencies = [
  "bitflags 2.13.2",
  "const-str",
  "irq-framework",
+ "kernutil",
  "rdif-intc",
  "rdrive",
  "thiserror 2.0.21",
@@ -1348,6 +1350,7 @@ dependencies = [
  "dma-api",
  "indoc",
  "irq-framework",
+ "kernutil",
  "quote",
  "rd-net",
  "rdif-block",
@@ -1389,6 +1392,7 @@ name = "ax-sync"
 version = "0.6.0"
 dependencies = [
  "ax-crate-interface",
+ "kernutil",
  "lock_api",
 ]
 
@@ -1399,6 +1403,7 @@ dependencies = [
  "ax-sched",
  "axpanic",
  "cfg-if",
+ "kernutil",
  "lock_api",
  "loom",
  "sbi-rt",
@@ -1640,6 +1645,19 @@ dependencies = [
  "someboot",
  "somehal",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "axplat-riscv32-qemu-virt"
+version = "0.1.0"
+dependencies = [
+ "ax-crate-interface",
+ "ax-memory-addr",
+ "ax-percpu",
+ "ax-plat",
+ "cpu-local",
+ "irq-framework",
+ "riscv",
 ]
 
 [[package]]
@@ -4609,6 +4627,7 @@ checksum = "791930b43c0d5973160d90a8f3894509f2b273430f5c5c73b668636d0287c5c0"
 name = "irq-framework"
 version = "0.5.0"
 dependencies = [
+ "kernutil",
  "thiserror 2.0.21",
 ]
 
@@ -6911,6 +6930,7 @@ dependencies = [
  "ax-sync",
  "fdt-edit",
  "fdt-raw",
+ "kernutil",
  "log",
  "mmio-api",
  "paste",
@@ -7436,6 +7456,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a7c1c839d570d835527c9a5e4db7cb2198683a988cb9d7293fc8674e6bd58fc8"
 dependencies = [
  "twox-hash",
+]
+
+[[package]]
+name = "rv32-freestanding-smoke"
+version = "0.1.0"
+dependencies = [
+ "ax-hal",
+ "ax-std",
 ]
 
 [[package]]

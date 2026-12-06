@@ -1,13 +1,22 @@
 use core::mem::size_of;
 
-#[cfg(feature = "fp-simd")]
+#[cfg(all(target_arch = "riscv64", feature = "fp-simd"))]
 use riscv::register::sstatus;
+#[cfg(target_arch = "riscv32")]
+use riscv::{
+    interrupt::{
+        Trap,
+        machine::{Exception as E, Interrupt as I},
+    },
+    register::{mcause as cause_reg, mtval as tval_reg},
+};
+#[cfg(target_arch = "riscv64")]
 use riscv::{
     interrupt::{
         Trap,
         supervisor::{Exception as E, Interrupt as I},
     },
-    register::{scause, stval},
+    register::{scause as cause_reg, stval as tval_reg},
 };
 
 #[cfg(kernel_tls)]
@@ -18,7 +27,9 @@ use super::{
     context::TrapFrame,
     local_state::{CPU_KERNEL_STACK_POINTER_OFFSET, CPU_USER_TRAP_FRAME_OFFSET},
 };
-use crate::{TrapOrigin, trap::PageFaultFlags};
+use crate::TrapOrigin;
+#[cfg(target_arch = "riscv64")]
+use crate::trap::PageFaultFlags;
 
 /// Untrusted register image produced and consumed by trap assembly.
 #[repr(transparent)]
@@ -29,12 +40,13 @@ const _: () = {
     assert!(core::mem::align_of::<RawTrapFrame>() == core::mem::align_of::<TrapFrame>());
 };
 
-/// Lifetime-bound view of a supervisor-origin RISC-V trap frame.
+/// Lifetime-bound view of a kernel-origin RISC-V trap frame.
 ///
 /// CPU-owned anchor state is absent from the exposed register image. In
-/// LinuxCurrent, kernel `sscratch` is canonical zero and `tp` identifies the
-/// current header; UnikernelTls keeps the CPU prefix in `sscratch`. The saved
-/// status word remains owned by trap return and survives probe writeback.
+/// LinuxCurrent, the kernel scratch CSR (`sscratch` on RV64 S-mode, `mscratch`
+/// on RV32 M-mode) is canonical zero and `tp` identifies the current header;
+/// UnikernelTls keeps the CPU prefix in the scratch CSR. The saved status word
+/// remains owned by trap return and survives probe writeback.
 pub struct KernelTrapFrame<'a> {
     raw: &'a mut RawTrapFrame,
     _not_send: core::marker::PhantomData<*mut ()>,
@@ -53,13 +65,11 @@ impl<'a> KernelTrapFrame<'a> {
 
     /// Applies task-register changes while preserving trap-return privilege.
     pub fn apply_registers(&mut self, updated: &TrapFrame) {
-        let spp = self.raw.0.sstatus.spp();
-        let kernel_gp = self.raw.0.regs.gp;
-        let kernel_tp = self.raw.0.regs.tp;
+        let prev = self.raw.0;
         self.raw.0 = *updated;
-        self.raw.0.sstatus.set_spp(spp);
-        self.raw.0.regs.gp = kernel_gp;
-        self.raw.0.regs.tp = kernel_tp;
+        self.raw.0.preserve_privilege_from(&prev);
+        self.raw.0.regs.gp = prev.regs.gp;
+        self.raw.0.regs.tp = prev.regs.tp;
     }
 
     /// Returns the saved instruction pointer.
@@ -76,7 +86,7 @@ impl<'a> KernelTrapFrame<'a> {
     ///
     /// # Safety
     ///
-    /// `raw` must be the uniquely borrowed, live supervisor-origin frame built
+    /// `raw` must be the uniquely borrowed, live kernel-origin frame built
     /// by `trap_vector_base` and must remain valid for `'a`.
     unsafe fn from_raw(raw: &'a mut RawTrapFrame) -> Self {
         debug_assert_eq!(raw.0.origin(), TrapOrigin::Kernel);
@@ -116,15 +126,16 @@ core::arch::global_asm!(
 );
 
 fn handle_breakpoint(tf: &mut KernelTrapFrame<'_>) {
-    debug!("Exception(Breakpoint) @ {:#x} ", tf.raw.0.sepc);
+    debug!("Exception(Breakpoint) @ {:#x} ", tf.ip());
     if crate::trap::breakpoint_handler(tf) {
         return;
     }
     tf.set_ip(tf.ip() + 2);
 }
 
+#[cfg(target_arch = "riscv64")]
 fn handle_page_fault(tf: &mut KernelTrapFrame<'_>, access_flags: PageFaultFlags) {
-    let vaddr = va!(stval::read());
+    let vaddr = va!(tval_reg::read());
     #[cfg(feature = "exception-table")]
     if tf.raw.0.fixup_nofault_exception() {
         return;
@@ -144,7 +155,11 @@ fn handle_page_fault(tf: &mut KernelTrapFrame<'_>, access_flags: PageFaultFlags)
     let bt = crate::trap::diagnostics::BacktraceDisplay(snapshot.backtrace_registers());
     panic!(
         "Unhandled Supervisor Page Fault @ {:#x}, fault_vaddr={:#x} ({:?}):\n{:#x?}\n{}",
-        tf.raw.0.sepc, vaddr, access_flags, snapshot, bt
+        tf.ip(),
+        vaddr,
+        access_flags,
+        snapshot,
+        bt
     );
 }
 
@@ -165,29 +180,31 @@ unsafe extern "C" fn riscv_trap_handler(raw_tf: *mut RawTrapFrame) {
 }
 
 fn handle_trap(tf: &mut KernelTrapFrame<'_>) {
-    let scause = scause::read();
-    // HLV/HSV/HLVX can fault on access, alignment or either translation stage.
+    let cause_csr = cause_reg::read();
     // Only explicitly registered nofault PCs may bypass normal trap policy;
     // an IRQ or an unrelated kernel fault is never consumed by this path.
     #[cfg(feature = "exception-table")]
     let fixed = matches!(
-        scause.bits(),
+        cause_csr.bits(),
         0 | 1 | 4 | 5 | 6 | 7 | 12 | 13 | 15 | 20 | 21 | 23
     ) && tf.raw.0.fixup_nofault_exception();
     #[cfg(not(feature = "exception-table"))]
     let fixed = false;
     if !fixed {
-        if let Ok(cause) = scause.cause().try_into::<I, E>() {
+        if let Ok(cause) = cause_csr.cause().try_into::<I, E>() {
             match cause {
+                #[cfg(target_arch = "riscv64")]
                 Trap::Exception(E::LoadPageFault) => handle_page_fault(tf, PageFaultFlags::READ),
+                #[cfg(target_arch = "riscv64")]
                 Trap::Exception(E::StorePageFault) => handle_page_fault(tf, PageFaultFlags::WRITE),
+                #[cfg(target_arch = "riscv64")]
                 Trap::Exception(E::InstructionPageFault) => {
                     handle_page_fault(tf, PageFaultFlags::EXECUTE)
                 }
                 Trap::Exception(E::Breakpoint) => handle_breakpoint(tf),
                 Trap::Interrupt(_) => {
                     crate::trap::dispatch_irq(
-                        scause.bits(),
+                        cause_csr.bits(),
                         crate::trap::TrapOrigin::Kernel,
                         Some(tf.snapshot().interrupted_context()),
                     );
@@ -197,10 +214,10 @@ fn handle_trap(tf: &mut KernelTrapFrame<'_>) {
                     let bt =
                         crate::trap::diagnostics::BacktraceDisplay(snapshot.backtrace_registers());
                     panic!(
-                        "Unhandled trap {:?} @ {:#x}, stval={:#x}:\n{:#x?}\n{}",
+                        "Unhandled trap {:?} @ {:#x}, tval={:#x}:\n{:#x?}\n{}",
                         cause,
-                        tf.raw.0.sepc,
-                        stval::read(),
+                        tf.ip(),
+                        tval_reg::read(),
                         snapshot,
                         bt
                     );
@@ -211,8 +228,8 @@ fn handle_trap(tf: &mut KernelTrapFrame<'_>) {
             let bt = crate::trap::diagnostics::BacktraceDisplay(snapshot.backtrace_registers());
             panic!(
                 "Unknown trap {:#x?} @ {:#x}:\n{:#x?}\n{}",
-                scause.cause(),
-                tf.raw.0.sepc,
+                cause_csr.cause(),
+                tf.ip(),
                 snapshot,
                 bt
             );
@@ -221,6 +238,6 @@ fn handle_trap(tf: &mut KernelTrapFrame<'_>) {
 
     // Update tf.sstatus to preserve current hardware FS state
     // This replaces the assembly-level FS handling workaround
-    #[cfg(feature = "fp-simd")]
+    #[cfg(all(target_arch = "riscv64", feature = "fp-simd"))]
     tf.raw.0.sstatus.set_fs(sstatus::read().fs());
 }

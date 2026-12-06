@@ -17,6 +17,7 @@ host-test = ["cpu-local/host-test"]
 cpu-local.workspace = true
 ax-percpu-macros = { workspace = true }
 ax-lazyinit.workspace = true
+kernutil.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]

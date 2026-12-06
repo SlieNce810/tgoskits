@@ -1,7 +1,9 @@
 use alloc::{boxed::Box, format, string::String};
 
+#[cfg(feature = "fdt")]
 use fdt_raw::FdtError;
 
+#[cfg(feature = "fdt")]
 use crate::DeviceId;
 
 #[derive(thiserror::Error, Debug)]
@@ -16,6 +18,7 @@ pub enum DriverError {
 
 /// Failure to prepare or publish an FDT child provider.
 #[derive(thiserror::Error, Debug)]
+#[cfg(feature = "fdt")]
 pub enum FdtChildProviderError {
     #[error("FDT node {path} does not belong to the active device tree")]
     ForeignNode { path: String },
@@ -51,6 +54,7 @@ pub enum FdtChildProviderError {
     },
 }
 
+#[cfg(feature = "fdt")]
 impl From<FdtError> for DriverError {
     fn from(value: FdtError) -> Self {
         Self::Fdt(format!("{value:?}"))

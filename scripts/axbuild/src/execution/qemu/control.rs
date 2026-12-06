@@ -1,14 +1,20 @@
+use std::path::Path;
+#[cfg(unix)]
 use std::{
-    path::Path,
     thread,
     time::{Duration, Instant},
 };
 
 use anyhow::bail;
+#[cfg(unix)]
 const QMP_CONNECT_RETRY_INTERVAL: Duration = Duration::from_millis(100);
+#[cfg(unix)]
 const QMP_CONNECT_RETRIES: usize = 10;
+#[cfg(unix)]
 const QMP_EXIT_WAIT: Duration = Duration::from_secs(4);
+#[cfg(unix)]
 const QMP_READ_POLL_INTERVAL: Duration = Duration::from_millis(100);
+#[cfg(unix)]
 const QMP_QUIT_RETRIES: usize = 4;
 
 /// Quit QEMU by connecting to its QMP monitor socket and issuing `quit`. The

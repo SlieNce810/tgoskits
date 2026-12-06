@@ -11,19 +11,22 @@ use std::{
     time::{Duration, Instant},
 };
 
-use ax_std::os::arceos::{
-    api::{
-        task as api,
-        task::{AxCpuMask, AxWaitQueueHandle, ax_set_current_affinity},
-    },
-    modules::ax_hal::percpu::this_cpu_id,
-    task::{
-        sched::{CpuId, CpuSet, FairMode, Nice, RtPriority, SchedulePolicy},
-        thread::{
-            ThreadId,
-            current::{current_thread_id, set_current_thread_affinity},
+use ax_std::os::{
+    arceos::{
+        api::{
+            task as api,
+            task::{AxCpuMask, AxWaitQueueHandle, ax_set_current_affinity},
+        },
+        modules::ax_hal::percpu::this_cpu_id,
+        task::{
+            sched::{CpuId, CpuSet, FairMode, Nice, RtPriority, SchedulePolicy},
+            thread::{
+                ThreadId,
+                current::{current_thread_id, set_current_thread_affinity},
+            },
         },
     },
+    rtos,
 };
 
 const PROGRESS_TIMEOUT: Duration = Duration::from_secs(2);
@@ -316,8 +319,40 @@ fn promoted_fifo_keeps_running_after_one_period() -> crate::TestResult {
     Ok(())
 }
 
+fn public_rtos_facade_creates_and_updates_realtime_policy() {
+    let fifo =
+        rtos::SchedulePolicy::fifo(rtos::RtPriority::new(30).expect("priority 30 must be valid"));
+    let worker = ax_std::thread::Builder::new()
+        .name("rtos-policy-facade".into())
+        .policy(fifo)
+        .spawn(move || {
+            assert_eq!(rtos::current_policy().unwrap(), fifo);
+            rtos::set_current_rt_priority(
+                rtos::RtPriority::new(40).expect("priority 40 must be valid"),
+            )
+            .unwrap();
+            assert_eq!(
+                rtos::current_policy().unwrap(),
+                rtos::SchedulePolicy::fifo(
+                    rtos::RtPriority::new(40).expect("priority 40 must be valid"),
+                )
+            );
+
+            let round_robin = rtos::SchedulePolicy::round_robin(
+                rtos::RtPriority::new(20).expect("priority 20 must be valid"),
+            );
+            rtos::set_current_policy(round_robin).unwrap();
+            assert_eq!(rtos::current_policy().unwrap(), round_robin);
+        })
+        .expect("RTOS facade must spawn a policy-configured thread");
+    worker
+        .join()
+        .expect("RTOS facade worker must exit normally");
+}
+
 pub fn run() -> crate::TestResult {
     round_robin::run()?;
+    public_rtos_facade_creates_and_updates_realtime_policy();
     let cpu_count = ax_std::os::arceos::task::sched::cpu_topology_len().unwrap();
     assert!(
         cpu_count >= 3,

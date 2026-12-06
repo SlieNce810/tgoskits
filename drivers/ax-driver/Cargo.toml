@@ -11,8 +11,10 @@ description = "ArceOS rdrive driver registration and rdif binding collection"
 name = "ax_driver"
 
 [features]
-default = []
+default = ["acpi", "fdt"]
 host-test = ["ax-sync?/host-test"]
+acpi = ["rdrive/acpi"]
+fdt = ["dep:fdt-edit", "rdrive/fdt"]
 
 pci = ["dep:ax-sync", "dep:pcie", "dep:rdif-msi", "dep:rdif-pcie"]
 arm-smmu-v3 = ["pci", "dep:arm-smmu-v3", "dep:rdif-iommu", "dep:ax-memory-addr"]
@@ -28,7 +30,7 @@ display = ["dep:rdif-display", "dep:rdif-gpu"]
 gpu = ["display"]
 input = ["dep:rdif-input"]
 vsock = ["dep:rdif-vsock"]
-rtc = []
+rtc = ["dep:riscv_goldfish", "dep:ax-arm-pl031", "dep:x86"]
 pinctrl = ["dep:rdif-pinctrl", "rdif-pinctrl/fdt"]
 
 virtio-core = ["dep:ax-alloc", "dep:virtio-drivers", "virtio-drivers/alloc"]
@@ -180,7 +182,7 @@ cv181x-sdhci = { workspace = true, optional = true }
 dma-api.workspace = true
 dwmmc-host = { workspace = true, optional = true }
 eth-intel = { workspace = true, optional = true }
-fdt-edit = { workspace = true }
+fdt-edit = { workspace = true, optional = true }
 fxmac_rs = { workspace = true, optional = true }
 heapless.workspace = true
 irq-framework.workspace = true
@@ -211,7 +213,7 @@ rdif-reset = { workspace = true, optional = true }
 rdif-vsock = { workspace = true, optional = true }
 realtek-rtl8125 = { workspace = true, optional = true }
 motorcomm-yt6801 = { workspace = true, optional = true }
-rdrive.workspace = true
+rdrive = { workspace = true, default-features = false }
 rdrive-macros.workspace = true
 rk3588-pci = { workspace = true, optional = true }
 rockchip-npu = { workspace = true, optional = true }
@@ -240,13 +242,13 @@ ax-crate-interface.workspace = true
 ax-sync = { path = "../../os/arceos/modules/axsync", features = ["host-test"] }
 
 [target.'cfg(target_arch = "riscv64")'.dependencies]
-riscv_goldfish = "0.1"
+riscv_goldfish = { version = "0.1", optional = true }
 
 [target.'cfg(target_arch = "aarch64")'.dependencies]
-ax-arm-pl031.workspace = true
+ax-arm-pl031 = { workspace = true, optional = true }
 
 [target.'cfg(target_arch = "x86_64")'.dependencies]
-x86.workspace = true
+x86 = { workspace = true, optional = true }
 
 [[test]]
 name = "std"

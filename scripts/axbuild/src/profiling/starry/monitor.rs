@@ -10,6 +10,8 @@ use std::{
 };
 
 use anyhow::Context;
+#[cfg(not(unix))]
+use anyhow::bail;
 use serde::Serialize;
 
 use super::{

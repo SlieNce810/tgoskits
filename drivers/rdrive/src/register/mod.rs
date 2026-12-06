@@ -1,14 +1,22 @@
 use alloc::vec::Vec;
 use core::ops::Deref;
 
+#[cfg(feature = "fdt")]
 pub use fdt::NodeType as Node;
 
-use crate::probe::{acpi, fdt, pci, static_};
-pub use crate::probe::{
-    acpi::{AcpiInfo, ProbeAcpi},
-    fdt::{FdtInfo, ProbeFdt},
-    pci::{PciInfo, ProbePci},
-};
+#[cfg(feature = "acpi")]
+use crate::probe::acpi;
+#[cfg(feature = "acpi")]
+pub use crate::probe::acpi::{AcpiInfo, ProbeAcpi};
+#[cfg(feature = "fdt")]
+use crate::probe::fdt;
+#[cfg(feature = "fdt")]
+pub use crate::probe::fdt::{FdtInfo, ProbeFdt};
+#[cfg(feature = "pci")]
+use crate::probe::pci;
+#[cfg(feature = "pci")]
+pub use crate::probe::pci::{PciInfo, ProbePci};
+use crate::probe::static_;
 
 #[repr(transparent)]
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
@@ -63,14 +71,17 @@ pub enum ProbeKind {
     Static {
         on_probe: static_::FnOnProbe,
     },
+    #[cfg(feature = "fdt")]
     Fdt {
         compatibles: &'static [&'static str],
         on_probe: fdt::FnOnProbe,
     },
+    #[cfg(feature = "acpi")]
     Acpi {
         ids: &'static [acpi::AcpiId],
         on_probe: acpi::FnOnProbe,
     },
+    #[cfg(feature = "pci")]
     Pci {
         on_probe: pci::FnOnProbe,
     },

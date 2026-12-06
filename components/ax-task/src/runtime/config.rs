@@ -21,6 +21,8 @@ pub const DEFAULT_DEADLINE_CAP_PERCENT: u8 = 95;
 /// nodes in `task_struct`, scheduler hot paths therefore never discover a
 /// capacity failure after a thread has been published.
 pub const DEFAULT_THREAD_CAPACITY: usize = 4096;
+/// Default usable stack size for runtime-owned kernel service threads.
+pub const DEFAULT_KERNEL_THREAD_STACK_SIZE: usize = crate::thread::DEFAULT_KERNEL_THREAD_STACK_SIZE;
 /// Default bounded work budget for scheduler inboxes and timers.
 pub const DEFAULT_BATCH_LIMIT: usize = 64;
 /// Maximum PI owner-chain depth walked in one non-preemptible transaction.
@@ -44,6 +46,7 @@ pub struct TaskSystemConfig {
     nohz_full_mask: u128,
     deadline_cap_percent: u8,
     thread_capacity: usize,
+    kernel_thread_stack_size: usize,
     batch_limit: usize,
     pi_chain_limit: usize,
 }
@@ -62,6 +65,7 @@ impl TaskSystemConfig {
             nohz_full_mask: 0,
             deadline_cap_percent: DEFAULT_DEADLINE_CAP_PERCENT,
             thread_capacity: DEFAULT_THREAD_CAPACITY,
+            kernel_thread_stack_size: DEFAULT_KERNEL_THREAD_STACK_SIZE,
             batch_limit: DEFAULT_BATCH_LIMIT,
             pi_chain_limit: DEFAULT_PI_CHAIN_LIMIT,
         }
@@ -158,6 +162,17 @@ impl TaskSystemConfig {
     /// Overrides the scheduler thread capacity prepared by every CPU.
     pub const fn with_thread_capacity(mut self, capacity: usize) -> Self {
         self.thread_capacity = capacity;
+        self
+    }
+
+    /// Returns the usable stack size for runtime-owned kernel service threads.
+    pub const fn kernel_thread_stack_size(self) -> usize {
+        self.kernel_thread_stack_size
+    }
+
+    /// Overrides the usable stack size for runtime-owned kernel service threads.
+    pub const fn with_kernel_thread_stack_size(mut self, size: usize) -> Self {
+        self.kernel_thread_stack_size = size;
         self
     }
 

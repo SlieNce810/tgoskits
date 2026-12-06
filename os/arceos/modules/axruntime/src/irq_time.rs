@@ -4,8 +4,10 @@
 //! target CPU's cumulative total without taking an IRQ-side lock; any sample
 //! that races IRQ exit is capped and consumed by later rq clock updates.
 
+use core::sync::atomic::{AtomicU32, Ordering};
+
 #[cfg(any(test, not(feature = "host-test")))]
-use core::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use kernutil::atomic::AtomicU64;
 
 #[cfg(not(any(test, feature = "host-test")))]
 #[ax_percpu::def_percpu]

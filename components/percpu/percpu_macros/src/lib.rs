@@ -99,26 +99,47 @@ fn def_percpu_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
     let ty_str = quote!(#ty).to_string();
     let is_primitive_int = ["bool", "u8", "u16", "u32", "u64", "usize"].contains(&ty_str.as_str());
 
-    let (access_trait, storage_type, initial_value) = if is_primitive_int {
-        let atomic_ty = match ty_str.as_str() {
-            "bool" => quote!(::core::sync::atomic::AtomicBool),
-            "u8" => quote!(::core::sync::atomic::AtomicU8),
-            "u16" => quote!(::core::sync::atomic::AtomicU16),
-            "u32" => quote!(::core::sync::atomic::AtomicU32),
-            "u64" => quote!(::core::sync::atomic::AtomicU64),
-            "usize" => quote!(::core::sync::atomic::AtomicUsize),
-            _ => unreachable!("primitive type classification must stay exhaustive"),
-        };
-        (
-            quote!(ax_percpu::__priv::PerCpuPrimitiveSymbol),
-            atomic_ty.clone(),
-            quote!(#atomic_ty::new(#init_expr)),
-        )
+    let (storage_type, initial_value, access_marker) = if is_primitive_int {
+        if ty_str == "u64" {
+            (
+                quote!(::ax_percpu::__priv::PerCpuU64Storage),
+                quote!(::ax_percpu::__priv::per_cpu_u64_initial(#init_expr)),
+                quote! {
+                    #[cfg(target_has_atomic = "64")]
+                    unsafe impl ax_percpu::__priv::PerCpuPrimitiveSymbol<#ty>
+                        for #symbol_provider_name {}
+
+                    #[cfg(not(target_has_atomic = "64"))]
+                    unsafe impl ax_percpu::__priv::PerCpuObjectSymbol<#ty>
+                        for #symbol_provider_name {}
+                },
+            )
+        } else {
+            let atomic_ty = match ty_str.as_str() {
+                "bool" => quote!(::core::sync::atomic::AtomicBool),
+                "u8" => quote!(::core::sync::atomic::AtomicU8),
+                "u16" => quote!(::core::sync::atomic::AtomicU16),
+                "u32" => quote!(::core::sync::atomic::AtomicU32),
+                "usize" => quote!(::core::sync::atomic::AtomicUsize),
+                _ => unreachable!("primitive type classification must stay exhaustive"),
+            };
+            (
+                atomic_ty.clone(),
+                quote!(#atomic_ty::new(#init_expr)),
+                quote! {
+                    unsafe impl ax_percpu::__priv::PerCpuPrimitiveSymbol<#ty>
+                        for #symbol_provider_name {}
+                },
+            )
+        }
     } else {
         (
-            quote!(ax_percpu::__priv::PerCpuObjectSymbol),
             quote!(#ty),
             quote!(#init_expr),
+            quote! {
+                unsafe impl ax_percpu::__priv::PerCpuObjectSymbol<#ty>
+                    for #symbol_provider_name {}
+            },
         )
     };
 
@@ -223,7 +244,7 @@ fn def_percpu_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
         // SAFETY: the marker selects the access surface matching the exact
         // storage representation emitted above.
         #(#conditional_attrs)*
-        unsafe impl #access_trait<#ty> for #symbol_provider_name {}
+        #access_marker
 
         #[doc = concat!("Wrapper type for the per-CPU data [`", stringify!(#name), "`]")]
         #[allow(non_camel_case_types)]

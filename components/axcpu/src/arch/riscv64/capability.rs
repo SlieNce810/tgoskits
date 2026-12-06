@@ -43,7 +43,7 @@ pub fn has_hypervisor_extension() -> bool {
 #[inline]
 fn with_detect_trap() -> usize {
     let (sie, stvec) = init_detect_trap();
-    let mut state = DetectState::new(super::registers::read_sscratch());
+    let mut state = DetectState::new(super::registers::read_scratch());
     run_h_extension_probe(&mut state);
     restore_detect_trap(sie, stvec);
     state.result

@@ -1,0 +1,21 @@
+[package]
+name = "axplat-riscv32-qemu-virt"
+version = "0.1.0"
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Static RV32 M-mode platform for QEMU virt"
+
+[features]
+default = []
+smp = ["ax-plat/smp"]
+
+[dependencies]
+ax-plat.workspace = true
+ax-crate-interface.workspace = true
+ax-memory-addr.workspace = true
+ax-percpu.workspace = true
+cpu-local.workspace = true
+irq-framework.workspace = true
+riscv.workspace = true

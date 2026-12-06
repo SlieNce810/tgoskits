@@ -11,10 +11,13 @@ fn runtime_resolution_uses_only_each_winning_source() {
         task_stack_size: Some("0x_1_010".into()),
         scheduler_tick_ms: Some("2_0".into()),
         nohz_full: Some("0,2-3".into()),
+        ..Default::default()
     };
     let values = resolve_runtime(None, RuntimeOptions::default(), &env).unwrap();
     assert_eq!(values.cpu_capacity, 4);
     assert_eq!(values.task_stack_size, 0x1010);
+    assert_eq!(values.thread_capacity, 4096);
+    assert_eq!(values.kernel_thread_stack_size, 0x40000);
     assert_eq!(values.scheduler_tick_interval_nanos().unwrap(), 20_000_000);
     assert_eq!(values.nohz_full.mask(), 0b1101);
 
@@ -23,11 +26,13 @@ fn runtime_resolution_uses_only_each_winning_source() {
         task_stack_size: Some("not-a-number".into()),
         scheduler_tick_ms: Some("not-a-number".into()),
         nohz_full: Some("3-1".into()),
+        ..Default::default()
     };
     let typed = RuntimeOptions {
         task_stack_size: Some(16),
         scheduler_tick_ms: Some(3),
         nohz_full: Some("1".parse().unwrap()),
+        ..Default::default()
     };
     let values = resolve_runtime(Some(2), typed, &malformed).unwrap();
     assert_eq!(values.cpu_capacity, 2);
@@ -114,6 +119,7 @@ fn runtime_validation_enforces_stack_layout_and_finite_tick_domain() {
             None,
             RuntimeOptions {
                 task_stack_size: Some(max_layout),
+                scheduler_tick_ms: None,
                 ..Default::default()
             },
             &empty,
@@ -187,6 +193,11 @@ fn common_validation_is_pure_and_rejects_reserved_environment_inputs() {
         ("AX_LOG", "log"),
         ("AX_TASK_STACK_SIZE", "runtime.task_stack_size"),
         ("AX_SCHEDULER_TICK_MS", "runtime.scheduler_tick_ms"),
+        ("AX_THREAD_CAPACITY", "runtime.thread_capacity"),
+        (
+            "AX_KERNEL_THREAD_STACK_SIZE",
+            "runtime.kernel_thread_stack_size",
+        ),
         ("AX_NOHZ_FULL", "runtime.nohz_full"),
     ] {
         common.env.insert(key.into(), "4".into());
@@ -213,6 +224,12 @@ fn common_validation_is_pure_and_rejects_reserved_environment_inputs() {
     common.runtime.task_stack_size = Some(17);
     assert!(common.validate().is_err());
     common.runtime.task_stack_size = None;
+    common.runtime.thread_capacity = Some(0);
+    assert!(common.validate().is_err());
+    common.runtime.thread_capacity = None;
+    common.runtime.kernel_thread_stack_size = Some(17);
+    assert!(common.validate().is_err());
+    common.runtime.kernel_thread_stack_size = None;
     common.features.push("two features".into());
     assert!(common.validate().is_err());
     common.features.clear();
@@ -239,11 +256,15 @@ fn environment_capture_and_build_helper_obey_the_process_protocol() {
                 if case == "valid" {
                     assert_eq!(actual.cpu_capacity, 3);
                     assert_eq!(actual.task_stack_size, 4112);
+                    assert_eq!(actual.thread_capacity, 4096);
+                    assert_eq!(actual.kernel_thread_stack_size, 0x40000);
                     assert_eq!(actual.scheduler_tick_interval_nanos().unwrap(), 7_000_000);
                     assert_eq!(actual.nohz_full.mask(), 0b11);
                 } else {
                     assert_eq!(actual.cpu_capacity, 16);
                     assert_eq!(actual.task_stack_size, 0x40000);
+                    assert_eq!(actual.thread_capacity, 4096);
+                    assert_eq!(actual.kernel_thread_stack_size, 0x40000);
                     assert_eq!(actual.scheduler_tick_interval_nanos().unwrap(), 10_000_000);
                     assert_eq!(actual.nohz_full.mask(), 0);
                 }
@@ -303,6 +324,8 @@ fn environment_capture_and_build_helper_obey_the_process_protocol() {
             "SMP",
             "AX_TASK_STACK_SIZE",
             "AX_SCHEDULER_TICK_MS",
+            "AX_THREAD_CAPACITY",
+            "AX_KERNEL_THREAD_STACK_SIZE",
             "AX_NOHZ_FULL",
         ] {
             assert!(
@@ -334,8 +357,10 @@ fn child_command(case: &str) -> Command {
         .env("AX_CONFIG_TEST_ENV_CASE", case)
         .env_remove("SMP")
         .env_remove("AX_TASK_STACK_SIZE")
+        .env_remove("AX_SCHEDULER_TICK_MS")
         .env_remove("AX_NOHZ_FULL")
-        .env_remove("AX_SCHEDULER_TICK_MS");
+        .env_remove("AX_THREAD_CAPACITY")
+        .env_remove("AX_KERNEL_THREAD_STACK_SIZE");
     command
 }
 

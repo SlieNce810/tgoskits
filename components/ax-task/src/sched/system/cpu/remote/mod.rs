@@ -1,5 +1,7 @@
 //! Remotely observable runqueue and owner-work publication state.
 
+use kernutil::atomic::AtomicU64;
+
 use super::*;
 
 mod deadline;

@@ -60,8 +60,8 @@ pub(crate) fn parse_target(
         arch,
         target,
         "axvisor qemu tests",
-        &crate::context::supported_arches(),
-        &crate::context::supported_targets(),
+        &crate::context::axvisor_supported_arches(),
+        &crate::context::axvisor_supported_targets(),
         resolve_axvisor_arch_and_target,
     )
 }
@@ -241,7 +241,7 @@ pub(crate) fn list_all_qemu_cases_with_archs(
     selected_case: Option<&str>,
 ) -> anyhow::Result<Vec<test_qemu::ListedQemuCase>> {
     let mut listed = std::collections::BTreeMap::<String, Vec<String>>::new();
-    for arch in crate::context::supported_arches() {
+    for arch in crate::context::axvisor_supported_arches() {
         let (_, target) = resolve_axvisor_arch_and_target(Some(arch.to_string()), None)?;
         for case in discover_qemu_cases(source, workspace_root, group, arch, &target, None)? {
             let names =

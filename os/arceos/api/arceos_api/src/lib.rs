@@ -95,6 +95,12 @@ pub mod task {
         pub type AxWaitQueueHandle;
         pub type AxCpuMask;
         pub type MutexBackend;
+        pub type AxSchedulePolicy;
+        pub type AxRtPriority;
+        pub type AxNice;
+        pub type AxFairMode;
+        pub type AxDeadlinePolicy;
+        pub type AxDeadlineFlags;
     }
 
     define_api! {
@@ -121,12 +127,27 @@ pub mod task {
             name: alloc::string::String,
             stack_size: usize
         ) -> AxTaskHandle;
+        /// Spawns a task with an explicit validated scheduling policy.
+        pub fn ax_spawn_with_policy(
+            f: impl FnOnce() + Send + 'static,
+            name: alloc::string::String,
+            stack_size: usize,
+            policy: AxSchedulePolicy
+        ) -> crate::ApiResult<AxTaskHandle>;
         /// Waits for the given task to exit, and returns its exit code (the
         /// argument of [`ax_exit`]).
         #[track_caller]
         pub fn ax_wait_for_exit(task: AxTaskHandle) -> i32;
         /// Sets the priority of the current task.
         pub fn ax_set_current_priority(prio: isize) -> crate::ApiResult;
+        /// Sets the complete base scheduling policy of the current task.
+        pub fn ax_set_current_policy(policy: AxSchedulePolicy) -> crate::ApiResult;
+        /// Returns the complete base scheduling policy of the current task.
+        pub fn ax_current_policy() -> crate::ApiResult<AxSchedulePolicy>;
+        /// Sets the complete base scheduling policy of a task.
+        pub fn ax_set_task_policy(task: &AxTaskHandle, policy: AxSchedulePolicy) -> crate::ApiResult;
+        /// Returns the complete base scheduling policy of a task.
+        pub fn ax_task_policy(task: &AxTaskHandle) -> AxSchedulePolicy;
         /// Sets the cpu affinity of the current task.
         #[track_caller]
         pub fn ax_set_current_affinity(cpumask: AxCpuMask) -> crate::ApiResult;

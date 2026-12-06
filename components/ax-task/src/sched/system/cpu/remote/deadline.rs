@@ -6,6 +6,8 @@
 //! soft-timer worker remain the only consumers, while a remote wake migration
 //! may cancel an old registration before moving its rq bandwidth.
 
+use kernutil::atomic::AtomicU64;
+
 use super::*;
 
 const DEADLINE_SNAPSHOT_NONE: u64 = 1 << 63;

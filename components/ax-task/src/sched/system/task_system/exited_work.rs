@@ -32,6 +32,11 @@ impl ExitedThreadWork {
         self.candidates.len()
     }
 
+    #[cfg(test)]
+    pub(super) fn capacity(&self) -> usize {
+        self.candidates.capacity()
+    }
+
     /// Rotates one candidate so a busy zombie cannot starve later work.
     pub(super) fn next_candidate(&mut self) -> Option<ThreadId> {
         let thread = self.candidates.pop_front()?;

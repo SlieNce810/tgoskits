@@ -1,4 +1,4 @@
-#![cfg(feature = "pci")]
+#![cfg(all(feature = "fdt", feature = "pci"))]
 
 mod common;
 

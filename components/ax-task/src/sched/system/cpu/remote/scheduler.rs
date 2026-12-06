@@ -1,5 +1,7 @@
 use core::sync::atomic::fence;
 
+use kernutil::atomic::AtomicU64;
+
 use super::*;
 
 const REQUEST_PREEMPT: u64 = 1 << 0;

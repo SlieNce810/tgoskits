@@ -4,7 +4,9 @@
 //! receive items and complete log records; line discipline and terminal ABI
 //! policy remain in the consuming OS.
 
-use alloc::{boxed::Box, sync::Arc};
+#[cfg(feature = "rdrive")]
+use alloc::boxed::Box;
+use alloc::sync::Arc;
 use core::{
     fmt::{self, Write},
     task::Waker,
@@ -24,6 +26,7 @@ use crate::{
 };
 
 static ACTIVATION: OnceLock<ConsoleActivation> = OnceLock::new();
+#[cfg(feature = "rdrive")]
 static TTY_NUMBERS: OnceLock<Box<[Option<usize>]>> = OnceLock::new();
 // Task writers take these in order. Log publishers take only the hardware
 // lock, so early CPUs and interrupt context never touch task-owned state.
@@ -35,6 +38,7 @@ static RAW_OUTPUT_SOURCE: OnceLock<Arc<PollSet>> = OnceLock::new();
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum ConsoleActivation {
     /// One serial runtime owns the physical console.
+    #[cfg(feature = "rdrive")]
     Active {
         runtime_index: usize,
         tty_number: usize,
@@ -43,6 +47,7 @@ pub(crate) enum ConsoleActivation {
     /// sole owner.
     RawHal(ConsoleUnavailable),
     /// No runtime may use the former early console after this point.
+    #[cfg(feature = "rdrive")]
     FailedClosed(ConsoleUnavailable),
 }
 
@@ -50,11 +55,17 @@ pub(crate) enum ConsoleActivation {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum ConsoleUnavailable {
     NoSerialDevice,
+    #[cfg(feature = "rdrive")]
     NoHardwareSelected,
+    #[cfg(feature = "rdrive")]
     SelectedDeviceNotFound,
+    #[cfg(feature = "rdrive")]
     NoTtyS0Fallback,
+    #[cfg(feature = "rdrive")]
     HandoffFailed,
+    #[cfg(feature = "rdrive")]
     RuntimeAdoptFailed,
+    #[cfg(feature = "rdrive")]
     LogRoutingBusy,
 }
 
@@ -64,36 +75,44 @@ pub(crate) fn activate_before_smp() -> ConsoleActivation {
         return activation;
     }
 
-    let runtimes = serial::runtimes();
-    let tty_numbers = initialize_tty_numbers(runtimes);
-    let selection = select_runtime(runtimes, tty_numbers, ax_hal::console::device_id());
-    let (runtime_index, tty_number) = match selection {
-        Ok(selection) => selection,
-        Err(unavailable) => return use_raw_hal(unavailable),
-    };
+    #[cfg(not(feature = "rdrive"))]
+    {
+        use_raw_hal(ConsoleUnavailable::NoSerialDevice)
+    }
 
-    let runtime = &runtimes[runtime_index];
-    if runtime.begin_console_handoff().is_err() {
-        return fail_closed(runtime, ConsoleUnavailable::HandoffFailed);
-    }
-    if runtime.adopt_prepared_console().is_err() {
-        return fail_closed(runtime, ConsoleUnavailable::RuntimeAdoptFailed);
-    }
-    if let Err(error) = runtime.commit_console_handoff() {
-        let reason = if error == RuntimeError::SerialConsoleBusy {
-            ConsoleUnavailable::LogRoutingBusy
-        } else {
-            ConsoleUnavailable::HandoffFailed
+    #[cfg(feature = "rdrive")]
+    {
+        let runtimes = serial::runtimes();
+        let tty_numbers = initialize_tty_numbers(runtimes);
+        let selection = select_runtime(runtimes, tty_numbers, ax_hal::console::device_id());
+        let (runtime_index, tty_number) = match selection {
+            Ok(selection) => selection,
+            Err(unavailable) => return use_raw_hal(unavailable),
         };
-        return fail_closed(runtime, reason);
-    }
 
-    let activation = ConsoleActivation::Active {
-        runtime_index,
-        tty_number,
-    };
-    ACTIVATION.call_once(|| activation);
-    activation
+        let runtime = &runtimes[runtime_index];
+        if runtime.begin_console_handoff().is_err() {
+            return fail_closed(runtime, ConsoleUnavailable::HandoffFailed);
+        }
+        if runtime.adopt_prepared_console().is_err() {
+            return fail_closed(runtime, ConsoleUnavailable::RuntimeAdoptFailed);
+        }
+        if let Err(error) = runtime.commit_console_handoff() {
+            let reason = if error == RuntimeError::SerialConsoleBusy {
+                ConsoleUnavailable::LogRoutingBusy
+            } else {
+                ConsoleUnavailable::HandoffFailed
+            };
+            return fail_closed(runtime, reason);
+        }
+
+        let activation = ConsoleActivation::Active {
+            runtime_index,
+            tty_number,
+        };
+        ACTIVATION.call_once(|| activation);
+        activation
+    }
 }
 
 fn use_raw_hal(reason: ConsoleUnavailable) -> ConsoleActivation {
@@ -106,6 +125,7 @@ const fn raw_hal_activation(reason: ConsoleUnavailable) -> ConsoleActivation {
     ConsoleActivation::RawHal(reason)
 }
 
+#[cfg(feature = "rdrive")]
 fn fail_closed(
     runtime: &serial::SerialRuntimeHandle,
     reason: ConsoleUnavailable,
@@ -117,6 +137,7 @@ fn fail_closed(
     activation
 }
 
+#[cfg(feature = "rdrive")]
 fn select_runtime(
     runtimes: &[serial::SerialRuntimeHandle],
     tty_numbers: &[Option<usize>],
@@ -130,6 +151,7 @@ fn select_runtime(
     select_candidate(&candidates, selected)
 }
 
+#[cfg(feature = "rdrive")]
 fn select_candidate(
     candidates: &[(ax_hal::console::ConsoleDeviceId, Option<usize>)],
     selected: ax_hal::console::ConsoleDeviceIdResult,
@@ -158,6 +180,7 @@ fn select_candidate(
 }
 
 /// Returns the Linux-compatible `ttyS` number assigned to a serial runtime.
+#[cfg(feature = "rdrive")]
 pub fn tty_number(runtime: &serial::SerialRuntimeHandle) -> Option<usize> {
     let index = serial::runtimes()
         .iter()
@@ -165,6 +188,7 @@ pub fn tty_number(runtime: &serial::SerialRuntimeHandle) -> Option<usize> {
     TTY_NUMBERS.get()?.get(index).copied().flatten()
 }
 
+#[cfg(feature = "rdrive")]
 fn initialize_tty_numbers(runtimes: &[serial::SerialRuntimeHandle]) -> &'static [Option<usize>] {
     TTY_NUMBERS.call_once(|| {
         assign_tty_numbers(
@@ -182,6 +206,7 @@ fn activation() -> Option<ConsoleActivation> {
 }
 
 /// Returns whether this runtime owns the active physical console.
+#[cfg(feature = "rdrive")]
 pub fn is_active(runtime: &serial::SerialRuntimeHandle) -> bool {
     serial::active_console()
         .is_some_and(|active| active.info().device_id == runtime.info().device_id)
@@ -189,6 +214,7 @@ pub fn is_active(runtime: &serial::SerialRuntimeHandle) -> bool {
 
 fn inactive_console_error(activation: Option<ConsoleActivation>) -> RuntimeError {
     match activation {
+        #[cfg(feature = "rdrive")]
         Some(ConsoleActivation::FailedClosed(_)) | Some(ConsoleActivation::Active { .. }) => {
             RuntimeError::ConsoleFailedClosed
         }
@@ -198,6 +224,7 @@ fn inactive_console_error(activation: Option<ConsoleActivation>) -> RuntimeError
 
 /// Takes the unique raw input capability for the active console.
 pub fn take_input() -> RuntimeResult<TaskConsoleInput> {
+    #[cfg(feature = "rdrive")]
     if let Some(runtime) = serial::active_console() {
         return runtime
             .take_rx_subscription()
@@ -216,6 +243,7 @@ pub fn take_input() -> RuntimeResult<TaskConsoleInput> {
 
 /// Returns a cloneable output capability for the active console.
 pub fn output() -> RuntimeResult<TaskConsoleOutput> {
+    #[cfg(feature = "rdrive")]
     if let Some(runtime) = serial::active_console() {
         return Ok(TaskConsoleOutput {
             inner: TaskConsoleOutputInner::Runtime(runtime.task_output()),
@@ -230,6 +258,7 @@ pub fn output() -> RuntimeResult<TaskConsoleOutput> {
 }
 
 /// Takes the unique complete-log-record subscription for the active console.
+#[cfg(feature = "rdrive")]
 pub fn subscribe_logs() -> RuntimeResult<ConsoleLogSubscription> {
     let runtime = serial::active_console().ok_or_else(|| match activation() {
         Some(ConsoleActivation::RawHal(_)) => RuntimeError::OperationNotSupported,
@@ -256,6 +285,7 @@ pub(crate) fn try_publish_without_runtime(
             // sleepable mutex is therefore never a valid record arbiter.
             Some(publish_raw_record(meta, context, args, &mut RawHalWriter))
         }
+        #[cfg(feature = "rdrive")]
         ConsoleActivation::Active { .. } | ConsoleActivation::FailedClosed(_) => {
             Some(ax_log::PublishStatus::Dropped)
         }
@@ -284,6 +314,7 @@ pub struct TaskConsoleInput {
 }
 
 enum TaskConsoleInputInner {
+    #[cfg(feature = "rdrive")]
     Runtime(serial::SerialRxSubscription),
     RawHal(RawConsoleInput),
 }
@@ -291,6 +322,7 @@ enum TaskConsoleInputInner {
 impl TaskConsoleInput {
     pub fn try_read(&self, out: &mut [RxItem]) -> usize {
         match &self.inner {
+            #[cfg(feature = "rdrive")]
             TaskConsoleInputInner::Runtime(inner) => inner.drain(out),
             TaskConsoleInputInner::RawHal(inner) => inner.try_read(out),
         }
@@ -298,6 +330,7 @@ impl TaskConsoleInput {
 
     pub fn wait_readable(&self) -> RuntimeResult {
         match &self.inner {
+            #[cfg(feature = "rdrive")]
             TaskConsoleInputInner::Runtime(inner) => inner.wait_readable(),
             TaskConsoleInputInner::RawHal(inner) => {
                 inner.wait_readable();
@@ -321,6 +354,7 @@ impl TaskConsoleInput {
 
     pub fn discard_pending(&self) -> RuntimeResult {
         match &self.inner {
+            #[cfg(feature = "rdrive")]
             TaskConsoleInputInner::Runtime(inner) => inner.discard_pending(),
             TaskConsoleInputInner::RawHal(inner) => {
                 inner.discard_pending();
@@ -331,12 +365,14 @@ impl TaskConsoleInput {
 
     pub fn poll_source(&self) -> Arc<PollSet> {
         match &self.inner {
+            #[cfg(feature = "rdrive")]
             TaskConsoleInputInner::Runtime(inner) => inner.poll_source(),
             TaskConsoleInputInner::RawHal(inner) => inner.poll_source(),
         }
     }
 
     /// Sleeps until either RX or a complete subscribed log record is ready.
+    #[cfg(feature = "rdrive")]
     pub fn wait_event(&self, logs: &ConsoleLogSubscription) -> RuntimeResult {
         match &self.inner {
             TaskConsoleInputInner::Runtime(inner) => inner.wait_console_event(&logs.inner),
@@ -354,6 +390,7 @@ impl TaskConsoleInput {
     /// The waker keeps its console runtime alive, without retaining this RX lease.
     pub fn event_waker(&self) -> Waker {
         match &self.inner {
+            #[cfg(feature = "rdrive")]
             TaskConsoleInputInner::Runtime(inner) => inner.event_waker(),
             TaskConsoleInputInner::RawHal(inner) => inner.event_waker(),
         }
@@ -366,6 +403,7 @@ impl TaskConsoleInput {
     /// The queue's registration protocol prevents a lost wake between checking
     /// that state and parking. The predicate must not consume the readiness.
     /// Runtime shutdown remains an error; raw-HAL input rejects log subscriptions.
+    #[cfg(feature = "rdrive")]
     pub fn wait_event_until(
         &self,
         logs: Option<&ConsoleLogSubscription>,
@@ -400,6 +438,7 @@ pub struct TaskConsoleOutput {
 
 #[derive(Clone)]
 enum TaskConsoleOutputInner {
+    #[cfg(feature = "rdrive")]
     Runtime(serial::SerialTaskOutput),
     RawHal,
 }
@@ -407,6 +446,7 @@ enum TaskConsoleOutputInner {
 impl TaskConsoleOutput {
     pub fn try_write(&self, bytes: &[u8]) -> RuntimeResult<usize> {
         match &self.inner {
+            #[cfg(feature = "rdrive")]
             TaskConsoleOutputInner::Runtime(inner) => inner.try_write(bytes),
             TaskConsoleOutputInner::RawHal => {
                 let Some(_output) = RAW_OUTPUT_LOCK.try_lock() else {
@@ -423,6 +463,7 @@ impl TaskConsoleOutput {
 
     pub fn write_all(&self, bytes: &[u8]) -> RuntimeResult<usize> {
         match &self.inner {
+            #[cfg(feature = "rdrive")]
             TaskConsoleOutputInner::Runtime(inner) => inner.write_all(bytes),
             TaskConsoleOutputInner::RawHal => {
                 let _output = RAW_OUTPUT_LOCK.lock();
@@ -435,6 +476,7 @@ impl TaskConsoleOutput {
 
     pub fn write_text_all(&self, bytes: &[u8]) -> RuntimeResult<usize> {
         match &self.inner {
+            #[cfg(feature = "rdrive")]
             TaskConsoleOutputInner::Runtime(inner) => inner.write_text_all(bytes),
             TaskConsoleOutputInner::RawHal => {
                 let _output = RAW_OUTPUT_LOCK.lock();
@@ -447,6 +489,7 @@ impl TaskConsoleOutput {
 
     pub fn write_fmt(&self, args: fmt::Arguments<'_>) -> fmt::Result {
         match &self.inner {
+            #[cfg(feature = "rdrive")]
             TaskConsoleOutputInner::Runtime(inner) => inner.write_fmt(args),
             TaskConsoleOutputInner::RawHal => {
                 let _output = RAW_OUTPUT_LOCK.lock();
@@ -458,6 +501,7 @@ impl TaskConsoleOutput {
 
     pub fn drain(&self) -> RuntimeResult {
         match &self.inner {
+            #[cfg(feature = "rdrive")]
             TaskConsoleOutputInner::Runtime(inner) => inner.wait_idle(),
             TaskConsoleOutputInner::RawHal => {
                 let _output = RAW_OUTPUT_LOCK.lock();
@@ -469,6 +513,7 @@ impl TaskConsoleOutput {
 
     pub fn discard_pending(&self) -> RuntimeResult {
         match &self.inner {
+            #[cfg(feature = "rdrive")]
             TaskConsoleOutputInner::Runtime(inner) => inner.discard_pending(),
             TaskConsoleOutputInner::RawHal => {
                 let _output = RAW_OUTPUT_LOCK.lock();
@@ -486,6 +531,7 @@ impl TaskConsoleOutput {
         publish: impl FnOnce(),
     ) -> RuntimeResult {
         match &self.inner {
+            #[cfg(feature = "rdrive")]
             TaskConsoleOutputInner::Runtime(inner) => inner.reconfigure(config, drain, publish),
             TaskConsoleOutputInner::RawHal => {
                 let _output = RAW_OUTPUT_LOCK.lock();
@@ -502,6 +548,7 @@ impl TaskConsoleOutput {
 
     pub fn poll_source(&self) -> Arc<PollSet> {
         match &self.inner {
+            #[cfg(feature = "rdrive")]
             TaskConsoleOutputInner::Runtime(inner) => inner.poll_source(),
             TaskConsoleOutputInner::RawHal => raw_output_source(),
         }
@@ -518,10 +565,12 @@ impl Write for RawHalWriter {
 }
 
 /// One complete record produced by the shared kernel logger.
+#[cfg(feature = "rdrive")]
 pub struct ConsoleLogRecord {
     inner: serial::LogRecord,
 }
 
+#[cfg(feature = "rdrive")]
 impl ConsoleLogRecord {
     /// Application routing tag for raw output; absent for kernel logs/prints.
     pub fn output_tag(&self) -> Option<u128> {
@@ -564,10 +613,12 @@ pub struct ConsoleLogDropReport {
 }
 
 /// Unique optional complete-record log subscription.
+#[cfg(feature = "rdrive")]
 pub struct ConsoleLogSubscription {
     inner: serial::SerialLogSubscription,
 }
 
+#[cfg(feature = "rdrive")]
 impl ConsoleLogSubscription {
     /// Returns the task-context waker paired with [`Self::wait_readable_until`].
     /// Publish external readiness before waking; the waker retains the runtime,
@@ -614,6 +665,7 @@ impl ConsoleLogSubscription {
     }
 }
 
+#[cfg(feature = "rdrive")]
 fn assign_tty_numbers(alias_indices: &[Option<usize>]) -> alloc::vec::Vec<Option<usize>> {
     let mut assigned = alloc::vec![None; alias_indices.len()];
     let mut used = alloc::vec::Vec::new();
@@ -643,7 +695,7 @@ fn assign_tty_numbers(alias_indices: &[Option<usize>]) -> alloc::vec::Vec<Option
     assigned
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "rdrive"))]
 mod tests {
     use ax_hal::console::ConsoleDeviceIdError;
 

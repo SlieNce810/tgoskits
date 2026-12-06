@@ -1,53 +1,74 @@
-use alloc::{format, vec::Vec};
+#[cfg(any(feature = "fdt", feature = "pci"))]
+use alloc::format;
+#[cfg(feature = "fdt")]
+use alloc::vec::Vec;
 
 #[cfg(any(
     test,
-    feature = "ahci-fdt",
-    feature = "cv181x-sdhci",
-    feature = "jpeg",
-    feature = "k230-sdhci",
     feature = "net",
     feature = "pci",
-    feature = "phytium-mci",
-    feature = "rga",
-    feature = "rknpu",
-    feature = "rockchip-dwc-xhci",
-    feature = "rockchip-ehci",
-    feature = "rockchip-dwmmc",
-    feature = "rockchip-sdhci",
-    feature = "sg2002-dwc2",
-    feature = "starfive-jh7110-dwmmc",
-    feature = "virtio-blk",
-    feature = "xhci-mmio"
+    all(
+        feature = "fdt",
+        any(
+            feature = "ahci-fdt",
+            feature = "cv181x-sdhci",
+            feature = "jpeg",
+            feature = "k230-sdhci",
+            feature = "phytium-mci",
+            feature = "rga",
+            feature = "rknpu",
+            feature = "rockchip-dwc-xhci",
+            feature = "rockchip-ehci",
+            feature = "rockchip-dwmmc",
+            feature = "rockchip-sdhci",
+            feature = "sg2002-dwc2",
+            feature = "starfive-jh7110-dwmmc",
+            feature = "virtio-blk",
+            feature = "xhci-mmio"
+        )
+    )
 ))]
 use dma_api::DmaCoherency;
-use rdrive::{
-    DeviceId,
-    probe::{OnProbeError, acpi::AcpiInfo},
-    register::FdtInfo,
-};
-
-use crate::{BindingInfo, BindingIrq};
-
 #[cfg(any(
     test,
-    feature = "ahci-fdt",
-    feature = "cv181x-sdhci",
-    feature = "jpeg",
-    feature = "k230-sdhci",
+    feature = "fdt",
+    feature = "acpi",
     feature = "net",
-    feature = "pci",
-    feature = "phytium-mci",
-    feature = "rga",
-    feature = "rknpu",
-    feature = "rockchip-dwc-xhci",
-    feature = "rockchip-ehci",
-    feature = "rockchip-dwmmc",
-    feature = "rockchip-sdhci",
-    feature = "sg2002-dwc2",
-    feature = "starfive-jh7110-dwmmc",
-    feature = "virtio-blk",
-    feature = "xhci-mmio"
+    feature = "pci"
+))]
+use rdrive::probe::OnProbeError;
+#[cfg(feature = "acpi")]
+use rdrive::probe::acpi::AcpiInfo;
+#[cfg(feature = "fdt")]
+use rdrive::{DeviceId, register::FdtInfo};
+
+#[cfg(any(feature = "fdt", feature = "acpi", feature = "pci"))]
+use crate::BindingInfo;
+#[cfg(any(feature = "fdt", feature = "acpi"))]
+use crate::BindingIrq;
+
+#[cfg(all(
+    feature = "fdt",
+    any(
+        test,
+        feature = "ahci-fdt",
+        feature = "cv181x-sdhci",
+        feature = "jpeg",
+        feature = "k230-sdhci",
+        feature = "net",
+        feature = "pci",
+        feature = "phytium-mci",
+        feature = "rga",
+        feature = "rknpu",
+        feature = "rockchip-dwc-xhci",
+        feature = "rockchip-ehci",
+        feature = "rockchip-dwmmc",
+        feature = "rockchip-sdhci",
+        feature = "sg2002-dwc2",
+        feature = "starfive-jh7110-dwmmc",
+        feature = "virtio-blk",
+        feature = "xhci-mmio"
+    )
 ))]
 pub(crate) fn dma_coherency_from_fdt(info: &FdtInfo<'_>) -> DmaCoherency {
     let mut node = info.node;
@@ -65,25 +86,28 @@ pub(crate) fn dma_coherency_from_fdt(info: &FdtInfo<'_>) -> DmaCoherency {
     }
 }
 
-#[cfg(any(
-    test,
-    feature = "ahci-fdt",
-    feature = "cv181x-sdhci",
-    feature = "jpeg",
-    feature = "k230-sdhci",
-    feature = "net",
-    feature = "pci",
-    feature = "phytium-mci",
-    feature = "rga",
-    feature = "rknpu",
-    feature = "rockchip-dwc-xhci",
-    feature = "rockchip-ehci",
-    feature = "rockchip-dwmmc",
-    feature = "rockchip-sdhci",
-    feature = "sg2002-dwc2",
-    feature = "starfive-jh7110-dwmmc",
-    feature = "virtio-blk",
-    feature = "xhci-mmio"
+#[cfg(all(
+    feature = "fdt",
+    any(
+        test,
+        feature = "ahci-fdt",
+        feature = "cv181x-sdhci",
+        feature = "jpeg",
+        feature = "k230-sdhci",
+        feature = "net",
+        feature = "pci",
+        feature = "phytium-mci",
+        feature = "rga",
+        feature = "rknpu",
+        feature = "rockchip-dwc-xhci",
+        feature = "rockchip-ehci",
+        feature = "rockchip-dwmmc",
+        feature = "rockchip-sdhci",
+        feature = "sg2002-dwc2",
+        feature = "starfive-jh7110-dwmmc",
+        feature = "virtio-blk",
+        feature = "xhci-mmio"
+    )
 ))]
 fn next_dma_parent<'a>(
     info: &FdtInfo<'a>,
@@ -109,25 +133,28 @@ fn next_dma_parent<'a>(
     dma_parent.or_else(|| node.parent())
 }
 
-#[cfg(any(
-    test,
-    feature = "ahci-fdt",
-    feature = "cv181x-sdhci",
-    feature = "jpeg",
-    feature = "k230-sdhci",
-    feature = "net",
-    feature = "pci",
-    feature = "phytium-mci",
-    feature = "rga",
-    feature = "rknpu",
-    feature = "rockchip-dwc-xhci",
-    feature = "rockchip-ehci",
-    feature = "rockchip-dwmmc",
-    feature = "rockchip-sdhci",
-    feature = "sg2002-dwc2",
-    feature = "starfive-jh7110-dwmmc",
-    feature = "virtio-blk",
-    feature = "xhci-mmio"
+#[cfg(all(
+    feature = "fdt",
+    any(
+        test,
+        feature = "ahci-fdt",
+        feature = "cv181x-sdhci",
+        feature = "jpeg",
+        feature = "k230-sdhci",
+        feature = "net",
+        feature = "pci",
+        feature = "phytium-mci",
+        feature = "rga",
+        feature = "rknpu",
+        feature = "rockchip-dwc-xhci",
+        feature = "rockchip-ehci",
+        feature = "rockchip-dwmmc",
+        feature = "rockchip-sdhci",
+        feature = "sg2002-dwc2",
+        feature = "starfive-jh7110-dwmmc",
+        feature = "virtio-blk",
+        feature = "xhci-mmio"
+    )
 ))]
 fn dma_mem_interconnect_phandle<'a>(
     mut names: impl Iterator<Item = &'a str>,
@@ -148,25 +175,28 @@ fn dma_mem_interconnect_phandle<'a>(
     None
 }
 
-#[cfg(any(
-    test,
-    feature = "ahci-fdt",
-    feature = "cv181x-sdhci",
-    feature = "jpeg",
-    feature = "k230-sdhci",
-    feature = "net",
-    feature = "pci",
-    feature = "phytium-mci",
-    feature = "rga",
-    feature = "rknpu",
-    feature = "rockchip-dwc-xhci",
-    feature = "rockchip-ehci",
-    feature = "rockchip-dwmmc",
-    feature = "rockchip-sdhci",
-    feature = "sg2002-dwc2",
-    feature = "starfive-jh7110-dwmmc",
-    feature = "virtio-blk",
-    feature = "xhci-mmio"
+#[cfg(all(
+    feature = "fdt",
+    any(
+        test,
+        feature = "ahci-fdt",
+        feature = "cv181x-sdhci",
+        feature = "jpeg",
+        feature = "k230-sdhci",
+        feature = "net",
+        feature = "pci",
+        feature = "phytium-mci",
+        feature = "rga",
+        feature = "rknpu",
+        feature = "rockchip-dwc-xhci",
+        feature = "rockchip-ehci",
+        feature = "rockchip-dwmmc",
+        feature = "rockchip-sdhci",
+        feature = "sg2002-dwc2",
+        feature = "starfive-jh7110-dwmmc",
+        feature = "virtio-blk",
+        feature = "xhci-mmio"
+    )
 ))]
 pub(crate) const fn platform_default_dma_coherency() -> DmaCoherency {
     if cfg!(target_arch = "aarch64") {
@@ -176,7 +206,7 @@ pub(crate) const fn platform_default_dma_coherency() -> DmaCoherency {
     }
 }
 
-#[cfg(feature = "net")]
+#[cfg(all(feature = "net", feature = "acpi"))]
 pub(crate) fn dma_coherency_from_acpi(info: &AcpiInfo<'_>) -> Result<DmaCoherency, OnProbeError> {
     dma_coherency_from_acpi_cca(info.dma_coherent())
 }
@@ -195,10 +225,12 @@ pub(crate) fn dma_coherency_from_acpi_cca(
     }
 }
 
+#[cfg(feature = "fdt")]
 pub fn binding_info_from_fdt(info: &FdtInfo<'_>) -> Result<BindingInfo, OnProbeError> {
     Ok(BindingInfo::with_binding_irq(resolve_fdt_irq(info)?))
 }
 
+#[cfg(feature = "fdt")]
 pub fn binding_irq_from_named_fdt_interrupt(
     node: &rdrive::probe::fdt::NodeType<'_>,
     name: &str,
@@ -239,12 +271,14 @@ pub fn binding_irq_from_named_fdt_interrupt(
     )?))
 }
 
+#[cfg(feature = "acpi")]
 pub fn binding_info_from_acpi(info: &AcpiInfo<'_>) -> Result<BindingInfo, OnProbeError> {
     Ok(BindingInfo::with_binding_irq(
         info.irq_route().map(BindingIrq::from),
     ))
 }
 
+#[cfg(feature = "acpi")]
 pub fn binding_info_from_acpi_route(
     _path: &str,
     route: Option<rdrive::probe::acpi::AcpiGsiRoute>,
@@ -252,6 +286,7 @@ pub fn binding_info_from_acpi_route(
     Ok(BindingInfo::with_binding_irq(route.map(BindingIrq::from)))
 }
 
+#[cfg(feature = "fdt")]
 pub(crate) fn binding_irq_from_fdt_interrupt(
     controller: DeviceId,
     cells: impl Into<Vec<u32>>,
@@ -265,6 +300,7 @@ pub(crate) fn binding_irq_from_fdt_interrupt(
     Ok(BindingIrq::fdt_interrupt_with_controller(controller, cells))
 }
 
+#[cfg(feature = "fdt")]
 fn resolve_fdt_irq(info: &FdtInfo<'_>) -> Result<Option<BindingIrq>, OnProbeError> {
     let Some(interrupt) = info.interrupts().into_iter().next() else {
         return Ok(None);
@@ -287,6 +323,7 @@ fn resolve_fdt_irq(info: &FdtInfo<'_>) -> Result<Option<BindingIrq>, OnProbeErro
 mod dma_coherency_unit_tests {
     use dma_api::DmaCoherency;
 
+    #[cfg(feature = "fdt")]
     #[test]
     fn platform_fdt_dma_default_matches_linux_supported_architectures() {
         let expected = if cfg!(target_arch = "aarch64") {
@@ -297,6 +334,7 @@ mod dma_coherency_unit_tests {
         assert_eq!(super::platform_default_dma_coherency(), expected);
     }
 
+    #[cfg(feature = "fdt")]
     #[test]
     fn dma_mem_interconnect_uses_provider_defined_entry_widths() {
         let names = ["cpu-mem", "dma-mem"].into_iter();
@@ -311,6 +349,7 @@ mod dma_coherency_unit_tests {
         assert_eq!(phandle, Some(2));
     }
 
+    #[cfg(feature = "fdt")]
     #[test]
     fn malformed_dma_mem_interconnect_is_rejected_for_parent_fallback() {
         let names = ["dma-mem"].into_iter();
@@ -360,7 +399,7 @@ pub fn binding_info_from_pci(
     Ok(BindingInfo::with_binding_irq(irq))
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "fdt"))]
 mod dma_coherency_fdt_tests {
     extern crate std;
 

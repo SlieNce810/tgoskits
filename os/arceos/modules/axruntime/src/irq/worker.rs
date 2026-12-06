@@ -1,3 +1,4 @@
+#[cfg(feature = "rdrive")]
 use core::time::Duration;
 
 use ax_lazyinit::OnceLock;
@@ -37,6 +38,7 @@ impl FixedIrqWorkerSignal {
 
     /// Rechecks worker-owned state after a local timer expiry even when a
     /// producer cannot use the cross-CPU interrupt transport.
+    #[cfg(feature = "rdrive")]
     pub(crate) fn wait_timeout(&self, timeout: Duration) -> Result<bool, TaskError> {
         self.current_waiter()?
             .irq

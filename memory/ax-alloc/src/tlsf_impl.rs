@@ -70,6 +70,9 @@ impl GlobalAllocator {
 
     /// Initializes the allocator with the given region.
     pub fn init(&self, start_vaddr: usize, size: usize) -> AllocResult {
+        if size == 0 || !start_vaddr.is_multiple_of(core::mem::align_of::<usize>()) {
+            return Err(crate::AllocError::InvalidParam);
+        }
         let mut inner = self.inner.lock_irqsave();
         unsafe {
             let pool = core::slice::from_raw_parts_mut(start_vaddr as *mut u8, size);
@@ -84,6 +87,9 @@ impl GlobalAllocator {
 
     /// Add the given region to the allocator.
     pub fn add_memory(&self, start_vaddr: usize, size: usize) -> AllocResult {
+        if size == 0 || !start_vaddr.is_multiple_of(core::mem::align_of::<usize>()) {
+            return Err(crate::AllocError::InvalidParam);
+        }
         let mut inner = self.inner.lock_irqsave();
         unsafe {
             let pool = core::slice::from_raw_parts_mut(start_vaddr as *mut u8, size);
@@ -157,11 +163,21 @@ impl GlobalAllocator {
     /// Allocates contiguous low-memory pages (physical address < 4 GiB).
     pub fn alloc_dma32_pages(
         &self,
-        _num_pages: usize,
-        _alignment: usize,
-        _kind: UsageKind,
+        num_pages: usize,
+        alignment: usize,
+        kind: UsageKind,
     ) -> AllocResult<usize> {
-        unimplemented!("TLSF allocator does not support alloc_dma32_pages")
+        #[cfg(target_pointer_width = "32")]
+        {
+            // Every representable pointer on a 32-bit target is below 4 GiB;
+            // the ordinary page allocator therefore already satisfies DMA32.
+            self.alloc_pages(num_pages, alignment, kind)
+        }
+        #[cfg(target_pointer_width = "64")]
+        {
+            let _ = (num_pages, alignment, kind);
+            Err(crate::AllocError::InvalidParam)
+        }
     }
 
     /// Allocates contiguous pages starting from the given address.
@@ -183,7 +199,9 @@ impl GlobalAllocator {
             self.inner.lock_irqsave().tlsf.deallocate(ptr, PAGE_SIZE);
         }
         self.inner.lock_irqsave().used_bytes -= size;
-        self.usages.lock_irqsave().dealloc(kind, size);
+        if !matches!(kind, UsageKind::RustHeap) {
+            self.usages.lock_irqsave().dealloc(kind, size);
+        }
     }
 
     /// Returns the number of allocated bytes.

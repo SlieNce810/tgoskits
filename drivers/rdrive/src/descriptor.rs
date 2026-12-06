@@ -1,8 +1,11 @@
+#[cfg(feature = "fdt")]
 use alloc::string::String;
 pub use alloc::vec::Vec;
-use core::sync::atomic::{AtomicU64, Ordering};
+use core::sync::atomic::Ordering;
 
+#[cfg(feature = "fdt")]
 use fdt_edit::NodeId;
+use kernutil::atomic::AtomicU64;
 pub use rdif_base::irq::IrqConfig;
 
 use crate::custom_id;
@@ -15,17 +18,20 @@ pub struct Descriptor {
     pub(crate) device_id: DeviceId,
     pub name: &'static str,
     pub irq_parent: Option<DeviceId>,
+    #[cfg(feature = "fdt")]
     pub(crate) fdt_node: Option<FdtNodeIdentity>,
     // pub irqs: Vec<IrqConfig>,
 }
 
 /// Stable firmware identity for a device originating from an FDT node.
 #[derive(Debug, Clone)]
+#[cfg(feature = "fdt")]
 pub struct FdtNodeIdentity {
     node_id: NodeId,
     path: String,
 }
 
+#[cfg(feature = "fdt")]
 impl FdtNodeIdentity {
     pub(crate) fn new(node_id: NodeId, path: String) -> Self {
         Self { node_id, path }
@@ -54,6 +60,7 @@ impl Descriptor {
         self.device_id
     }
 
+    #[cfg(feature = "fdt")]
     pub fn fdt_node(&self) -> Option<&FdtNodeIdentity> {
         self.fdt_node.as_ref()
     }

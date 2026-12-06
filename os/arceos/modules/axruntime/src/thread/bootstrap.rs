@@ -86,6 +86,8 @@ pub(crate) fn initialize_primary(cpu_id: usize) -> Result<(), TaskError> {
     // runtime's diagnostic tick override as one complete latency bound instead
     // of leaving an independent hard-coded 10 ms balance deadline active.
     let config = TaskSystemConfig::new(cpu_count)
+        .with_thread_capacity(crate::build_info::THREAD_CAPACITY)
+        .with_kernel_thread_stack_size(crate::build_info::KERNEL_THREAD_STACK_SIZE)
         .with_balance_interval_ns(crate::build_info::SCHEDULER_TICK_INTERVAL_NANOS)
         .with_nohz_full_mask(nohz_full);
     let capacities = (0..config.cpu_count())

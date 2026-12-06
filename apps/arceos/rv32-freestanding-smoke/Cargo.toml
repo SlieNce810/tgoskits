@@ -1,0 +1,17 @@
+[package]
+name = "rv32-freestanding-smoke"
+version = "0.1.0"
+edition.workspace = true
+publish = false
+
+[features]
+default = []
+
+[dependencies]
+ax-std = { workspace = true, default-features = false, features = [
+    "freestanding",
+    "tlsf",
+    "axplat-riscv32-qemu-virt",
+] }
+ax-hal = { workspace = true, default-features = false, features = ["axplat-riscv32-qemu-virt"] }
+

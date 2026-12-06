@@ -1,17 +1,31 @@
 use alloc::{boxed::Box, string::String, vec::Vec};
 
+#[cfg(feature = "fdt")]
 use fdt_edit::{Fdt, RegFixed};
 use log::warn;
 use rdif_serial::{
     SerialParts, SplitUart, UartEmergencyTx, UartInfo, UartIrq, UartPort, UartRegisterGate,
 };
-use rdrive::{Device, DeviceId, DriverGeneric, probe::acpi::AcpiInfo, register::FdtInfo};
+#[cfg(feature = "acpi")]
+use rdrive::probe::acpi::AcpiInfo;
+#[cfg(feature = "fdt")]
+use rdrive::register::FdtInfo;
+use rdrive::{Device, DeviceId, DriverGeneric};
 
+#[cfg(any(feature = "fdt", feature = "acpi"))]
 mod ns16550;
+#[cfg(feature = "fdt")]
 mod pl011;
+#[cfg(feature = "fdt")]
 mod rockchip_fiq;
 
-use crate::{BindingInfo, BindingIrq, Error, binding_info_from_acpi, binding_info_from_fdt};
+#[cfg(any(feature = "fdt", feature = "acpi"))]
+use crate::BindingInfo;
+#[cfg(feature = "acpi")]
+use crate::binding_info_from_acpi;
+#[cfg(feature = "fdt")]
+use crate::binding_info_from_fdt;
+use crate::{BindingIrq, Error};
 
 struct ErasedSerialParts {
     port: Box<dyn UartPort>,
@@ -19,9 +33,20 @@ struct ErasedSerialParts {
     register_gate: Box<UartRegisterGate<dyn UartEmergencyTx>>,
 }
 
-struct ProbedUart {
-    hardware: UartInfo,
+pub(super) struct ProbedUart {
+    pub(super) hardware: UartInfo,
     parts: ErasedSerialParts,
+}
+
+/// Static configuration for registering an MMIO-mapped NS16550 UART.
+pub struct Ns16550MmioSpec {
+    pub mmio_base: core::ptr::NonNull<u8>,
+    pub paddr: usize,
+    pub clock_freq: u32,
+    pub reg_width: usize,
+    pub firmware_path: String,
+    pub alias_index: Option<usize>,
+    pub irq: Option<BindingIrq>,
 }
 
 struct PlatformSerialDevice {
@@ -97,6 +122,27 @@ fn erase_uart(raw: impl SplitUart) -> ProbedUart {
     }
 }
 
+pub(super) fn erase_ns16550_mmio(
+    mmio_base: core::ptr::NonNull<u8>,
+    clock_freq: u32,
+    reg_width: usize,
+) -> ProbedUart {
+    let raw = some_serial::ns16550::Ns16550::new_mmio(mmio_base, clock_freq, reg_width);
+    erase_uart(raw)
+}
+
+/// Registers a memory-mapped NS16550-compatible serial device on `plat_dev`.
+pub fn register_ns16550_mmio(plat_dev: rdrive::PlatformDevice, spec: Ns16550MmioSpec) {
+    let serial = erase_ns16550_mmio(spec.mmio_base, spec.clock_freq, spec.reg_width);
+    plat_dev.register(PlatformSerialDevice::new(
+        serial,
+        spec.firmware_path,
+        spec.alias_index,
+        spec.paddr,
+        spec.irq,
+    ));
+}
+
 impl TryFrom<Device<PlatformSerialDevice>> for SerialDevice {
     type Error = Error;
 
@@ -139,6 +185,7 @@ pub fn take_serial_devices() -> Vec<SerialDevice> {
         .collect()
 }
 
+#[cfg(any(feature = "fdt", feature = "acpi"))]
 struct SerialFirmwareInfo {
     path: String,
     alias_index: Option<usize>,
@@ -146,6 +193,7 @@ struct SerialFirmwareInfo {
     irq: Option<BindingIrq>,
 }
 
+#[cfg(feature = "fdt")]
 fn serial_device_info(info: &FdtInfo<'_>, base_reg: &RegFixed) -> SerialFirmwareInfo {
     let path = info.node.path();
     let alias_index = rdrive::with_fdt(|fdt| serial_alias_index(fdt, &path)).flatten();
@@ -158,6 +206,7 @@ fn serial_device_info(info: &FdtInfo<'_>, base_reg: &RegFixed) -> SerialFirmware
     }
 }
 
+#[cfg(feature = "acpi")]
 fn acpi_serial_device_info(info: &AcpiInfo<'_>, paddr: usize) -> SerialFirmwareInfo {
     let binding_info = acpi_serial_binding_info(info);
     let irq = binding_info.irq_cloned();
@@ -169,6 +218,7 @@ fn acpi_serial_device_info(info: &AcpiInfo<'_>, paddr: usize) -> SerialFirmwareI
     }
 }
 
+#[cfg(feature = "fdt")]
 fn serial_binding_info(info: &FdtInfo<'_>, fdt_path: &str) -> BindingInfo {
     binding_info_from_fdt(info).unwrap_or_else(|err| {
         warn!("failed to resolve serial IRQ for {fdt_path}: {err:?}");
@@ -176,6 +226,7 @@ fn serial_binding_info(info: &FdtInfo<'_>, fdt_path: &str) -> BindingInfo {
     })
 }
 
+#[cfg(feature = "acpi")]
 fn acpi_serial_binding_info(info: &AcpiInfo<'_>) -> BindingInfo {
     binding_info_from_acpi(info).unwrap_or_else(|err| {
         warn!(
@@ -186,6 +237,7 @@ fn acpi_serial_binding_info(info: &AcpiInfo<'_>) -> BindingInfo {
     })
 }
 
+#[cfg(feature = "fdt")]
 fn serial_alias_index(fdt: &Fdt, node_path: &str) -> Option<usize> {
     let aliases = fdt.get_by_path("/aliases")?;
     aliases
@@ -200,11 +252,12 @@ fn serial_alias_index(fdt: &Fdt, node_path: &str) -> Option<usize> {
         .next()
 }
 
+#[cfg(feature = "fdt")]
 fn prop_u32(node: &fdt_edit::Node, name: &str) -> Option<u32> {
     node.get_property(name).and_then(|prop| prop.get_u32())
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "fdt"))]
 mod tests {
     use alloc::vec::Vec;
 

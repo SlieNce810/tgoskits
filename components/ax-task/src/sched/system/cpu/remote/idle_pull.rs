@@ -1,3 +1,5 @@
+use kernutil::atomic::AtomicU64;
+
 use super::*;
 
 const IDLE_PULL_PHASE_MASK: u64 = 0b11;

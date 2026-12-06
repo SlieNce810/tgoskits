@@ -2,22 +2,28 @@
 
 use core::arch::asm;
 
+#[cfg(feature = "paging")]
 use ax_memory_addr::{PAGE_SIZE_4K, PhysAddr, VirtAddr};
+#[cfg(feature = "paging")]
+use loongArch64::register::{asid, pgdh, pgdl};
 use loongArch64::register::{
-    asid, crmd,
+    crmd,
     ecfg::{self, LineBasedInterrupt},
-    eentry, pgdh, pgdl,
+    eentry,
 };
 
+#[cfg(feature = "paging")]
 const INVTLB_ADDR_GTRUE_OR_ASID: usize = 0x06;
+#[cfg(feature = "paging")]
 const TLB_PAIR_SIZE: usize = PAGE_SIZE_4K * 2;
 
 #[cfg(kernel_tls)]
 use crate::KernelTlsBase;
-#[cfg(feature = "uspace")]
+#[cfg(all(feature = "paging", feature = "uspace"))]
 use crate::mmu::HardwareAddressSpace;
 
 /// Returns the number of LoongArch ASIDs, including reserved ASID 0.
+#[cfg(feature = "paging")]
 pub fn address_space_tag_capacity() -> u32 {
     // The generic installed identity stores a u16 tag. Preserve every ASID bit
     // representable by that contract instead of imposing an arbitrary 10-bit
@@ -26,7 +32,7 @@ pub fn address_space_tag_capacity() -> u32 {
     1u32.checked_shl(width as u32).unwrap_or(1).max(1)
 }
 
-#[cfg(feature = "uspace")]
+#[cfg(all(feature = "paging", feature = "uspace"))]
 fn flush_tlb_asid(tag: u16) {
     // op 0x4 invalidates every non-global entry matching the supplied ASID.
     unsafe {
@@ -48,7 +54,7 @@ fn flush_tlb_asid(tag: u16) {
 ///
 /// The caller must own the current CPU with interrupts disabled and the root
 /// must remain alive for the complete activation lease.
-#[cfg(feature = "uspace")]
+#[cfg(all(feature = "paging", feature = "uspace"))]
 pub unsafe fn install_user_address_space(address_space: HardwareAddressSpace) {
     let tagged = address_space.hardware_tag() != 0
         && u32::from(address_space.hardware_tag()) < address_space_tag_capacity();
@@ -152,6 +158,7 @@ pub fn halt() {
 /// Reads the current page table root register for user space (`PGDL`).
 ///
 /// Returns the physical address of the page table root.
+#[cfg(feature = "paging")]
 #[inline]
 pub fn read_user_page_table() -> PhysAddr {
     PhysAddr::from(pgdl::read().base())
@@ -160,6 +167,7 @@ pub fn read_user_page_table() -> PhysAddr {
 /// Reads the current page table root register for kernel space (`PGDH`).
 ///
 /// Returns the physical address of the page table root.
+#[cfg(feature = "paging")]
 #[inline]
 pub fn read_kernel_page_table() -> PhysAddr {
     PhysAddr::from(pgdh::read().base())
@@ -173,6 +181,7 @@ pub fn read_kernel_page_table() -> PhysAddr {
 /// # Safety
 ///
 /// This function is unsafe as it changes the virtual memory address space.
+#[cfg(feature = "paging")]
 pub unsafe fn write_user_page_table(root_paddr: PhysAddr) {
     pgdl::set_base(root_paddr.as_usize() as _);
 }
@@ -185,6 +194,7 @@ pub unsafe fn write_user_page_table(root_paddr: PhysAddr) {
 /// # Safety
 ///
 /// This function is unsafe as it changes the virtual memory address space.
+#[cfg(feature = "paging")]
 pub unsafe fn write_kernel_page_table(root_paddr: PhysAddr) {
     pgdh::set_base(root_paddr.as_usize());
 }
@@ -200,6 +210,7 @@ pub fn flush_icache_all() {
 ///
 /// If `vaddr` is [`None`], flushes the entire TLB. Otherwise, flushes the TLB
 /// entry that maps the given virtual address.
+#[cfg(feature = "paging")]
 #[inline]
 pub fn flush_tlb(vaddr: Option<VirtAddr>) {
     unsafe {
@@ -241,6 +252,7 @@ pub fn flush_tlb(vaddr: Option<VirtAddr>) {
 /// The software refill path may cache an invalid entry for a missing page-table
 /// level. Invalidate that local entry so the retry refills from the newly
 /// installed PTE.
+#[cfg(feature = "paging")]
 #[inline]
 pub fn update_mmu_cache(vaddr: VirtAddr) {
     flush_tlb(Some(vaddr));
