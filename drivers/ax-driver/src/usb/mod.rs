@@ -11,8 +11,12 @@ use crab_usb::{EventHandler, USBHost, usb_if::Speed};
 use dma_api::{DeviceDma, DmaCoherency, DmaConstraints, DmaDeviceInfo, DmaDomainId};
 use rdrive::{DriverGeneric, probe::OnProbeError};
 
+#[cfg(feature = "acpi")]
+use crate::binding_info_from_acpi;
+#[cfg(feature = "fdt")]
+use crate::binding_info_from_fdt;
 use crate::{
-    BindingInfo, BindingIrq, binding_info_from_acpi, binding_info_from_fdt,
+    BindingInfo, BindingIrq,
     registration::{BoundDevice, register_bound_device},
 };
 #[cfg(feature = "pci")]
@@ -191,6 +195,7 @@ impl UsbHostIrqHandler {
     }
 }
 
+#[cfg(feature = "fdt")]
 pub trait ProbeFdtUsbHost {
     fn register_usb_host(
         self,
@@ -206,6 +211,7 @@ pub trait ProbeFdtUsbHost {
     ) -> Result<Option<usize>, OnProbeError>;
 }
 
+#[cfg(feature = "fdt")]
 impl ProbeFdtUsbHost for rdrive::probe::fdt::ProbeFdt<'_> {
     fn register_usb_host(
         self,
@@ -233,6 +239,7 @@ impl ProbeFdtUsbHost for rdrive::probe::fdt::ProbeFdt<'_> {
     }
 }
 
+#[cfg(feature = "acpi")]
 pub trait ProbeAcpiUsbHost {
     fn register_usb_host(
         self,
@@ -241,6 +248,7 @@ pub trait ProbeAcpiUsbHost {
     ) -> Result<Option<usize>, OnProbeError>;
 }
 
+#[cfg(feature = "acpi")]
 impl ProbeAcpiUsbHost for rdrive::probe::acpi::ProbeAcpi<'_> {
     fn register_usb_host(
         self,
