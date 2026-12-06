@@ -120,6 +120,7 @@ fn linker_contract_uses_one_neutral_template() {
 fn cpu_pin_does_not_create_safe_mutable_aliases() {
     let percpu_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
     let area_api = read(&percpu_dir.join("src/area.rs"));
+    let library_api = read(&percpu_dir.join("src/lib.rs"));
     let value_api = read(&percpu_dir.join("src/value.rs"));
     let macro_api = read(
         &percpu_dir
@@ -134,11 +135,12 @@ fn cpu_pin_does_not_create_safe_mutable_aliases() {
         "AtomicU8",
         "AtomicU16",
         "AtomicU32",
-        "AtomicU64",
         "AtomicUsize",
     ] {
         assert!(macro_api.contains(atomic));
     }
+    assert!(macro_api.contains("PerCpuU64Storage"));
+    assert!(library_api.contains("pub type PerCpuU64Storage = AtomicU64;"));
     assert!(value_api.contains("pub fn with_current_mut"));
     assert!(value_api.contains("&ExclusiveCpu<'_>"));
     assert!(value_api.contains("T: Sync") && value_api.contains("pub fn with_current"));
@@ -223,6 +225,7 @@ fn workspace_dir(crate_dir: &Path) -> &Path {
 fn read(path: &Path) -> String {
     fs::read_to_string(path)
         .unwrap_or_else(|error| panic!("failed to read {}: {error}", path.display()))
+        .replace("\r\n", "\n")
 }
 
 fn rust_sources(directory: &Path) -> Vec<std::path::PathBuf> {
