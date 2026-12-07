@@ -2,6 +2,8 @@
 use ax_std as _;
 
 mod cmd;
+#[cfg(feature = "esp32p4-dwc2")]
+mod usb_kbd;
 
 use std::io::prelude::*;
 
@@ -30,6 +32,8 @@ fn main() {
     let _ = ax_std::os::arceos::api::stdio::ax_console_enable_fb_mirror(
         "ArceOS Shell  |  ESP32-P4  480x854",
     );
+    #[cfg(feature = "esp32p4-dwc2")]
+    usb_kbd::spawn();
 
     let mut stdin = std::io::stdin();
     let mut stdout = std::io::stdout();

@@ -1,5 +1,6 @@
 use ax_plat::irq::*;
 use somehal::{
+    arch::usb_otg::{self, USB_OTG_VECTOR},
     console::{self, UART0_VECTOR},
     smp::{self, IPI_VECTOR},
     timer::{self, VECTOR},
@@ -10,6 +11,7 @@ use super::{MAX_CPUS, Machine};
 const TIMER: IrqId = IrqId::new(IrqDomainId(0), HwIrq(VECTOR as u32));
 const IPI: IrqId = IrqId::new(IrqDomainId(0), HwIrq(IPI_VECTOR as u32));
 pub(super) const UART0: IrqId = IrqId::new(IrqDomainId(0), HwIrq(UART0_VECTOR as u32));
+const USB_OTG: IrqId = IrqId::new(IrqDomainId(0), HwIrq(USB_OTG_VECTOR as u32));
 const RISCV_CLIC_EXCCODE_MASK: usize = 0xfff;
 
 #[ax_plat::impl_plat_interface]
@@ -22,6 +24,7 @@ impl ax_plat::irq::IrqIf for Machine {
         }
         smp::init_local_ipi(cpu_id);
         console::init_irq(cpu_id);
+        usb_otg::init_irq(cpu_id);
         Ok(())
     }
 
@@ -32,6 +35,7 @@ impl ax_plat::irq::IrqIf for Machine {
         }
         smp::init_local_ipi(cpu_id);
         console::init_secondary_irq(cpu_id);
+        usb_otg::init_secondary_irq(cpu_id);
         Ok(())
     }
 
@@ -48,11 +52,17 @@ impl ax_plat::irq::IrqIf for Machine {
             console::set_clic_irq_enabled(enabled);
             return Ok(());
         }
+        if irq == USB_OTG {
+            usb_otg::set_clic_irq_enabled(enabled);
+            return Ok(());
+        }
         Err(IrqError::InvalidIrq)
     }
 
     fn set_trigger(irq: IrqId, trigger: IrqTrigger) -> Result<(), IrqError> {
-        if (irq == TIMER || irq == IPI || irq == UART0) && trigger == IrqTrigger::Level {
+        if (irq == TIMER || irq == IPI || irq == UART0 || irq == USB_OTG)
+            && trigger == IrqTrigger::Level
+        {
             Ok(())
         } else {
             Err(IrqError::Unsupported)
@@ -60,7 +70,7 @@ impl ax_plat::irq::IrqIf for Machine {
     }
 
     fn set_affinity(irq: IrqId, affinity: IrqAffinity) -> Result<(), IrqError> {
-        if irq != TIMER && irq != IPI && irq != UART0 {
+        if irq != TIMER && irq != IPI && irq != UART0 && irq != USB_OTG {
             return Err(IrqError::Unsupported);
         }
         match affinity {
@@ -68,6 +78,8 @@ impl ax_plat::irq::IrqIf for Machine {
             IrqAffinity::Fixed(CpuId(cpu)) if cpu < MAX_CPUS => {
                 if irq == UART0 {
                     console::route_irq_to_core(cpu, MAX_CPUS);
+                } else if irq == USB_OTG {
+                    usb_otg::route_irq_to_core(cpu, MAX_CPUS);
                 }
                 Ok(())
             }
@@ -93,6 +105,10 @@ impl ax_plat::irq::IrqIf for Machine {
         if line == UART0_VECTOR {
             dispatch_irq_on(UART0, cpu, origin);
             return Some(UART0);
+        }
+        if line == USB_OTG_VECTOR {
+            dispatch_irq_on(USB_OTG, cpu, origin);
+            return Some(USB_OTG);
         }
         None
     }

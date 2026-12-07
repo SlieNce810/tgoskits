@@ -57,6 +57,7 @@ pub mod mmio;
     feature = "input",
     feature = "net",
     feature = "usb",
+    feature = "usb-core",
     feature = "vsock"
 ))]
 mod registration;
@@ -101,7 +102,7 @@ pub mod serial;
 pub mod soc;
 #[cfg(feature = "rtc")]
 pub mod time;
-#[cfg(feature = "usb")]
+#[cfg(any(feature = "usb", feature = "usb-core"))]
 pub mod usb;
 #[cfg(virtio_dev)]
 pub mod virtio;

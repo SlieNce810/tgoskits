@@ -87,6 +87,8 @@ pub mod stdio {
         pub fn ax_console_flush() -> crate::ApiResult;
         /// Enables mirroring console output into a framebuffer terminal window when a display exists.
         pub fn ax_console_enable_fb_mirror(title: &str) -> bool;
+        /// Injects bytes from an external input device (e.g. USB keyboard) into console stdin.
+        pub fn ax_console_inject_input_bytes(bytes: &[u8]);
     }
 }
 

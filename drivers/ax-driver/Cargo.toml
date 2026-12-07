@@ -63,7 +63,9 @@ aic8800-wifi = [
     "dep:sha1",
 ]
 
-usb = ["fdt", "dep:crab-usb"]
+usb-core = ["dep:crab-usb"]
+usb = ["fdt", "usb-core"]
+esp32p4-dwc2 = ["usb-core", "dep:esp32p4-peripherals"]
 rockchip-dwc-xhci = ["usb", "rockchip-soc", "rockchip-pm"]
 rockchip-ehci = ["usb", "rockchip-soc", "rockchip-pm"]
 sg2002-dwc2 = ["usb", "dep:sg200x-bsp"]

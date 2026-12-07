@@ -37,6 +37,8 @@ pub const INTMTX_SRC_SYSTIMER_TARGET2: usize = 55;
 pub const INTMTX_SRC_CPU_FROM_CPU_0: usize = 79;
 /// Interrupt Matrix source index for CPU-to-CPU software interrupt 1.
 pub const INTMTX_SRC_CPU_FROM_CPU_1: usize = 80;
+/// Interrupt Matrix source index for USB 2.0 OTG High-Speed DWC2 controller.
+pub const INTMTX_SRC_USB_OTG: usize = 93;
 /// Interrupt Matrix source index for ASSIST_DEBUG / CPU bus monitor.
 pub const INTMTX_SRC_ASSIST_DEBUG: usize = 127;
 
@@ -108,6 +110,8 @@ pub const HP_SYS_CPU_INT_FROM_CPU_0_OFFSET: usize = 0x10;
 pub const HP_SYS_CPU_INT_FROM_CPU_1_OFFSET: usize = 0x14;
 pub const HP_SYS_CPU_CORESTALLED_ST_OFFSET: usize = 0x64;
 pub const HP_SYS_CORE1_CORESTALLED_ST: u32 = 1 << 1;
+pub const HP_SYS_USBOTG20_CTRL_OFFSET: usize = 0x15c;
+pub const HP_SYS_OTG_SUSPENDM: u32 = 1 << 21;
 pub const HP_SYS_CORE_ERR_RESP_DIS_OFFSET: usize = 0x1a4;
 pub const HP_SYS_CORE_ERR_RESP_DIS_ALL: u32 = 0x7;
 
@@ -139,6 +143,7 @@ pub const HP_SYS_CLKRST_PSRAM_SYS_CLK_EN: u32 = 1 << 31;
 pub const HP_SYS_CLKRST_SOC_CLK_CTRL1_OFFSET: usize = 0x18;
 pub const HP_SYS_CLKRST_GDMA_SYS_CLK_EN: u32 = 1 << 5;
 pub const HP_SYS_CLKRST_DSI_SYS_CLK_EN: u32 = 1 << 12;
+pub const HP_SYS_CLKRST_USB_OTG20_SYS_CLK_EN: u32 = 1 << 16;
 pub const HP_SYS_CLKRST_SOC_CLK_CTRL2_OFFSET: usize = 0x1c;
 pub const HP_SYS_CLKRST_REF_CLK_CTRL1_OFFSET: usize = 0x28;
 pub const HP_SYS_CLKRST_REF_240M_CLK_EN: u32 = 1 << 30;
@@ -188,15 +193,22 @@ pub const HP_SYS_CLKRST_SYSTIMER_APB_CLK_EN: u32 = 1 << 23;
 pub const HP_SYS_CLKRST_SYSTIMER_CLK_SRC_SEL: u32 = 1 << 29;
 pub const HP_SYS_CLKRST_SYSTIMER_CLK_EN: u32 = 1 << 30;
 
-/// LP System register base (Core 1 boot address).
+/// LP System register base (Core 1 boot address and USB OTG HS PHY pull-downs).
 pub const LP_SYS_BASE: usize = 0x5011_0000;
-pub const LP_SYS_SIZE: usize = 0x200;
+pub const LP_SYS_SIZE: usize = 0x240;
 pub const LP_SYS_BOOT_ADDR_HP_CORE1_OFFSET: usize = 0x164;
+pub const LP_SYS_HP_USB_OTGHS_PHY_CTRL_OFFSET: usize = 0x204;
+pub const LP_SYS_HP_UTMIOTG_DPPULLDOWN: u32 = 1 << 1;
+pub const LP_SYS_HP_UTMIOTG_DMPULLDOWN: u32 = 1 << 2;
 
 /// LP Clock & Reset register base.
 pub const LP_CLKRST_BASE: usize = 0x5011_1000;
 pub const LP_CLKRST_SIZE: usize = 0x100;
 pub const LP_CLKRST_HP_CLK_CTRL_OFFSET: usize = 0x40;
+pub const LP_CLKRST_HP_USB_CLKRST_CTRL1_OFFSET: usize = 0x48;
+pub const LP_CLKRST_RST_EN_USB_OTG20_PHY: u32 = 1 << 1;
+pub const LP_CLKRST_RST_EN_USB_OTG20: u32 = 1 << 2;
+pub const LP_CLKRST_USB_OTG20_PHYREF_CLK_EN: u32 = 1 << 30;
 pub const LP_CLKRST_HP_ROOT_CLK_SRC_SEL_MASK: u32 = 0x3;
 pub const LP_CLKRST_HP_ROOT_CLK_SRC_XTAL: u32 = 0;
 pub const LP_CLKRST_HP_ROOT_CLK_SRC_CPLL: u32 = 1;
@@ -442,6 +454,17 @@ pub const USB_SERIAL_JTAG_BASE: usize = 0x500D_2000;
 pub const USB_SERIAL_JTAG_SIZE: usize = 0x100;
 pub const USB_SERIAL_JTAG_CONF0_OFFSET: usize = 0x18;
 pub const USB_SERIAL_JTAG_USB_PAD_ENABLE: u32 = 1 << 14;
+
+/// USB 2.0 OTG High-Speed Synopsys DWC2 register base.
+pub const USB2_OTG_BASE: usize = 0x5000_0000;
+pub const USB2_OTG_SIZE: usize = 0x10000;
+
+/// USB 2.0 OTG High-Speed internal UTMI PHY register base (`DR_REG_USBPHY_BASE`).
+pub const USB_UTMI_PHY_BASE: usize = 0x5009_C000;
+pub const USB_UTMI_PHY_SIZE: usize = 0x100;
+pub const USB_UTMI_FC_06_OFFSET: usize = 0x18;
+pub const USB_UTMI_LS_PAR_EN: u32 = 1 << 0;
+pub const USB_UTMI_LS_KPALV_EN: u32 = 1 << 3;
 
 /// USB Wrap register base (`USB_WRAP_OTG_CONF_REG` owns GPIO26/27 pads when enabled).
 pub const USB_WRAP_BASE: usize = 0x5008_0000;

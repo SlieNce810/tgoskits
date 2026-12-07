@@ -10,6 +10,7 @@ pub mod console;
 mod mem;
 pub mod smp;
 pub mod timer;
+pub mod usb_otg;
 
 pub use esp32p4_peripherals::MMIO_RANGES;
 pub use mem::{psram_info, ram, reserved_ram};

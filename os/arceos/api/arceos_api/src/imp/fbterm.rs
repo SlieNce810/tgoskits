@@ -320,11 +320,16 @@ const fn rgb888_to_rgb565(rgb: u32) -> u16 {
 
 #[inline]
 fn write_pixel(fb: &mut [u8], info: DisplayInfo, x: usize, y: usize, rgb: u32) {
-    if x >= info.width as usize || y >= info.height as usize {
+    let width = info.width as usize;
+    let height = info.height as usize;
+    if x >= width || y >= height {
         return;
     }
+    // 180-degree display rotation: (x, y) -> (width - 1 - x, height - 1 - y).
+    let px = width - 1 - x;
+    let py = height - 1 - y;
     let bpp = info.format.bytes_per_pixel();
-    let off = y * info.stride + x * bpp;
+    let off = py * info.stride + px * bpp;
     if off + bpp > fb.len() {
         return;
     }
@@ -359,13 +364,23 @@ fn write_pixel(fb: &mut [u8], info: DisplayInfo, x: usize, y: usize, rgb: u32) {
 }
 
 fn fill_rect(fb: &mut [u8], info: DisplayInfo, x: usize, y: usize, w: usize, h: usize, rgb: u32) {
-    let x_end = (x + w).min(info.width as usize);
-    let y_end = (y + h).min(info.height as usize);
+    let width = info.width as usize;
+    let height = info.height as usize;
+    let x_end = (x + w).min(width);
+    let y_end = (y + h).min(height);
+    if x >= x_end || y >= y_end {
+        return;
+    }
     if info.format == PixelFormat::Rgb565 {
+        // 180-degree rotated bounding box in physical framebuffer coordinates.
+        let rx_start = width - x_end;
+        let rx_end = width - x;
+        let ry_start = height - y_end;
+        let ry_end = height - y;
         let p = rgb888_to_rgb565(rgb).to_le_bytes();
-        for py in y..y_end {
+        for py in ry_start..ry_end {
             let row_off = py * info.stride;
-            for px in x..x_end {
+            for px in rx_start..rx_end {
                 let off = row_off + px * 2;
                 if off + 2 <= fb.len() {
                     fb[off] = p[0];

@@ -134,6 +134,7 @@ input = ["rdrive", "ax-runtime/input"]
 
 # USB
 usb = ["rdrive", "ax-driver/usb"]
+esp32p4-dwc2 = ["rdrive", "ax-driver/esp32p4-dwc2"]
 
 # Real Time Clock (RTC) Driver.
 rtc = ["rdrive", "ax-runtime/rtc"]

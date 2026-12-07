@@ -69,6 +69,12 @@ pub(crate) enum ConsoleUnavailable {
     LogRoutingBusy,
 }
 
+/// Injects bytes from an external input source (e.g. USB HID keyboard) into the
+/// active console input queue.
+pub fn inject_input_bytes(bytes: &[u8]) {
+    crate::raw_console::inject_input_bytes(bytes);
+}
+
 /// Selects, starts, and commits the sole runtime console before SMP startup.
 pub(crate) fn activate_before_smp() -> ConsoleActivation {
     if let Some(activation) = ACTIVATION.get().copied() {

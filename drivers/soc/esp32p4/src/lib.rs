@@ -21,6 +21,7 @@ pub mod regs;
 pub mod smp;
 #[cfg(target_arch = "riscv32")]
 pub mod timer;
+pub mod usb_otg;
 pub mod wdt;
 
 /// Access to ESP32-P4 peripheral windows supplied by the kernel or bootloader.
@@ -49,10 +50,12 @@ pub const MMIO_RANGES: &[(usize, usize)] = &[
     (regs::CLIC_BASE, regs::CLIC_SIZE),
     (regs::ASSIST_DEBUG_BASE, regs::ASSIST_DEBUG_SIZE),
     (regs::CACHE_BASE, regs::CACHE_SIZE),
+    (regs::USB2_OTG_BASE, regs::USB2_OTG_SIZE),
     (regs::USB_WRAP_BASE, regs::USB_WRAP_SIZE),
     (regs::DW_GDMA_BASE, regs::DW_GDMA_SIZE),
     (regs::PSRAM_MSPI0_BASE, regs::PSRAM_MSPI0_SIZE),
     (regs::PSRAM_MSPI1_BASE, regs::PSRAM_MSPI1_SIZE),
+    (regs::USB_UTMI_PHY_BASE, regs::USB_UTMI_PHY_SIZE),
     (regs::DSI_HOST_BASE, regs::DSI_HOST_SIZE),
     (regs::DSI_BRG_BASE, regs::DSI_BRG_SIZE),
     (regs::TIMG0_BASE, regs::TIMG_SIZE),

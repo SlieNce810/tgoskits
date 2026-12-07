@@ -3,6 +3,7 @@ extern crate alloc;
 use crab_usb::{EventHandler, USBHost, usb_if::Speed};
 #[cfg(any(
     test,
+    feature = "esp32p4-dwc2",
     feature = "rockchip-dwc-xhci",
     feature = "rockchip-ehci",
     feature = "sg2002-dwc2",
@@ -26,6 +27,8 @@ use crate::{PciIrqRequirement, binding_info_from_pci};
 mod dwc;
 #[cfg(feature = "rockchip-ehci")]
 mod ehci;
+#[cfg(feature = "esp32p4-dwc2")]
+mod esp32p4_dwc2;
 #[cfg(feature = "sg2002-dwc2")]
 mod sg2002_dwc2;
 #[cfg(feature = "xhci-mmio")]
@@ -37,6 +40,7 @@ pub type UsbHostDevice = rdrive::Device<PlatformUsbHost>;
 pub type UsbHostDeviceGuard = rdrive::DeviceGuard<PlatformUsbHost>;
 
 #[cfg(any(
+    feature = "esp32p4-dwc2",
     feature = "rockchip-dwc-xhci",
     feature = "rockchip-ehci",
     feature = "sg2002-dwc2",
@@ -62,6 +66,7 @@ mod runtime {
 }
 
 #[cfg(any(
+    feature = "esp32p4-dwc2",
     feature = "rockchip-dwc-xhci",
     feature = "rockchip-ehci",
     feature = "sg2002-dwc2",
@@ -71,6 +76,7 @@ mod runtime {
 pub(crate) use runtime::usb_runtime;
 
 #[cfg(any(
+    feature = "esp32p4-dwc2",
     feature = "rockchip-dwc-xhci",
     feature = "rockchip-ehci",
     feature = "sg2002-dwc2",
@@ -93,6 +99,7 @@ pub struct PlatformUsbHost {
 }
 
 impl PlatformUsbHost {
+    #[cfg(any(feature = "fdt", feature = "acpi", feature = "pci"))]
     fn try_new(name: &'static str, host: USBHost, info: BindingInfo) -> Result<Self, OnProbeError> {
         Self::try_new_with_root_hub_speed(name, host, info, Speed::SuperSpeedPlus)
     }
@@ -283,6 +290,7 @@ impl ProbePciUsbHost for rdrive::probe::pci::ProbePci<'_> {
     }
 }
 
+#[cfg(any(feature = "fdt", feature = "acpi", feature = "pci"))]
 fn register_usb_host_with_info(
     plat_dev: rdrive::PlatformDevice,
     name: &'static str,

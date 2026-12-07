@@ -93,6 +93,11 @@ mod stdio {
         false
     }
 
+    /// Injects bytes from an external input device (e.g. USB keyboard) into console stdin.
+    pub fn ax_console_inject_input_bytes(bytes: &[u8]) {
+        ax_runtime::console::inject_input_bytes(bytes);
+    }
+
     pub fn ax_console_wait_readable() -> crate::ApiResult {
         runtime_input()?.wait_readable()?;
         Ok(())

@@ -1,6 +1,6 @@
 //! IRQ-backed task input for a HAL-owned console without a runtime UART.
 
-use alloc::{sync::Arc, task::Wake};
+use alloc::{collections::VecDeque, sync::Arc, task::Wake};
 use core::{
     sync::atomic::{AtomicBool, Ordering},
     task::Waker,
@@ -29,6 +29,7 @@ static RAW_INPUT: OnceLock<RuntimeResult<Arc<RawInputRuntime>>> = OnceLock::new(
 
 struct RawInputRuntime {
     available: RawSpinLock<Option<SpscConsumer<RxItem>>>,
+    injected: RawSpinLock<VecDeque<u8>>,
     overflow: AtomicBool,
     progress: WaitQueue,
     poll_source: Arc<PollSet>,
@@ -52,6 +53,28 @@ impl Wake for InputWake {
 pub(crate) struct RawConsoleInput {
     consumer: RawSpinLock<Option<SpscConsumer<RxItem>>>,
     runtime: Arc<RawInputRuntime>,
+}
+
+/// Injects bytes from an external input device (such as a USB HID keyboard)
+/// into the active raw console RX queue and wakes any sleeping reader.
+pub(crate) fn inject_input_bytes(bytes: &[u8]) {
+    if bytes.is_empty() {
+        return;
+    }
+    let Some(Ok(runtime)) = RAW_INPUT.get() else {
+        return;
+    };
+    {
+        let mut queue = runtime.injected.lock_irqsave();
+        for &byte in bytes {
+            if queue.len() < RAW_RX_CAPACITY {
+                queue.push_back(byte);
+            }
+        }
+    }
+    runtime.progress.notify_all();
+    // SAFETY: called in task context without holding any lock that a waker can re-enter.
+    unsafe { runtime.poll_source.wake(IoEvents::IN) };
 }
 
 pub(crate) fn take_input() -> RuntimeResult<RawConsoleInput> {
@@ -90,6 +113,7 @@ fn init_raw_input() -> RuntimeResult<Arc<RawInputRuntime>> {
     let (mut producer, consumer) = crate::serial::spsc::channel(RAW_RX_CAPACITY);
     let runtime = Arc::new(RawInputRuntime {
         available: RawSpinLock::new(Some(consumer)),
+        injected: RawSpinLock::new(VecDeque::new()),
         overflow: AtomicBool::new(false),
         progress: WaitQueue::new(),
         poll_source: Arc::new(PollSet::new()),
@@ -245,6 +269,19 @@ impl RawConsoleInput {
         if let Some(consumer) = self.consumer.lock_irqsave().as_mut() {
             written += consumer.drain(&mut out[written..]);
         }
+        if written < out.len() {
+            let mut injected = self.runtime.injected.lock_irqsave();
+            while written < out.len() {
+                let Some(byte) = injected.pop_front() else {
+                    break;
+                };
+                out[written] = RxItem::Byte {
+                    byte,
+                    flag: RxFlag::Normal,
+                };
+                written += 1;
+            }
+        }
         written
     }
 
@@ -257,6 +294,7 @@ impl RawConsoleInput {
         if let Some(consumer) = self.consumer.lock_irqsave().as_mut() {
             consumer.clear();
         }
+        self.runtime.injected.lock_irqsave().clear();
     }
 
     pub(crate) fn poll_source(&self) -> Arc<PollSet> {
@@ -265,6 +303,7 @@ impl RawConsoleInput {
 
     fn has_pending(&self) -> bool {
         self.runtime.overflow.load(Ordering::Acquire)
+            || !self.runtime.injected.lock_irqsave().is_empty()
             || self
                 .consumer
                 .lock_irqsave()
