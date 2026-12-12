@@ -22,6 +22,10 @@ macro_rules! print_err {
 type CmdHandler = fn(&str);
 
 const CMD_TABLE: &[(&str, CmdHandler)] = &[
+    #[cfg(feature = "esp32p4-camera")]
+    ("camera", do_camera),
+    #[cfg(feature = "esp32p4-tof")]
+    ("tof", do_tof),
     ("cat", do_cat),
     ("cd", do_cd),
     ("echo", do_echo),
@@ -281,6 +285,16 @@ fn do_pwd(_args: &str) {
         Ok(pwd) => println!("{}", path_to_str(&pwd)),
         Err(err) => println!("Failed to access the current directory: {err}"),
     }
+}
+
+#[cfg(feature = "esp32p4-tof")]
+fn do_tof(args: &str) {
+    crate::tof::handle_command(args);
+}
+
+#[cfg(feature = "esp32p4-camera")]
+fn do_camera(args: &str) {
+    crate::camera::handle_command(args);
 }
 
 fn do_uname(_args: &str) {

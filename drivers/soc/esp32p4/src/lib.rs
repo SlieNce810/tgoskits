@@ -12,8 +12,11 @@ pub mod console;
 #[cfg(any(target_arch = "riscv32", test))]
 mod counter;
 pub mod cpu_protect;
+pub mod gc4023;
 pub mod gpio;
 mod lock;
+pub mod lp_i2c;
+pub mod mipi_csi;
 pub mod mipi_dsi;
 pub mod psram;
 pub mod regs;
@@ -21,6 +24,7 @@ pub mod regs;
 pub mod smp;
 #[cfg(target_arch = "riscv32")]
 pub mod timer;
+pub mod uart;
 pub mod usb_otg;
 pub mod wdt;
 
@@ -58,9 +62,16 @@ pub const MMIO_RANGES: &[(usize, usize)] = &[
     (regs::USB_UTMI_PHY_BASE, regs::USB_UTMI_PHY_SIZE),
     (regs::DSI_HOST_BASE, regs::DSI_HOST_SIZE),
     (regs::DSI_BRG_BASE, regs::DSI_BRG_SIZE),
+    (regs::CSI_HOST_BASE, regs::CSI_HOST_SIZE),
+    (regs::CSI_BRG_BASE, regs::CSI_BRG_SIZE),
+    (regs::ISP_BASE, regs::ISP_SIZE),
+    (regs::LP_I2C_BASE, regs::LP_I2C_SIZE),
+    (regs::LP_GPIO_BASE, regs::LP_GPIO_SIZE),
+    (regs::LP_IOMUX_BASE, regs::LP_IOMUX_SIZE),
     (regs::TIMG0_BASE, regs::TIMG_SIZE),
     (regs::TIMG1_BASE, regs::TIMG_SIZE),
     (regs::UART0_BASE, regs::UART0_SIZE),
+    (regs::UART2_BASE, regs::UART2_SIZE),
     (regs::USB_SERIAL_JTAG_BASE, regs::USB_SERIAL_JTAG_SIZE),
     (regs::INTMTX_CORE0_BASE, regs::INTMTX_SIZE),
     (regs::INTMTX_CORE1_BASE, regs::INTMTX_SIZE),

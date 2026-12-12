@@ -93,6 +93,16 @@ mod stdio {
         false
     }
 
+    /// Pauses or resumes framebuffer console redraws while keeping text history.
+    #[cfg(feature = "display")]
+    pub fn ax_console_set_fb_mirror_paused(paused: bool) {
+        super::fbterm::set_paused(paused);
+    }
+
+    /// No-op when display support is not compiled in.
+    #[cfg(not(feature = "display"))]
+    pub fn ax_console_set_fb_mirror_paused(_paused: bool) {}
+
     /// Injects bytes from an external input device (e.g. USB keyboard) into console stdin.
     pub fn ax_console_inject_input_bytes(bytes: &[u8]) {
         ax_runtime::console::inject_input_bytes(bytes);

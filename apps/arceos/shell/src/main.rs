@@ -1,7 +1,13 @@
 #[cfg(any(feature = "arceos", feature = "arceos-nommu"))]
 use ax_std as _;
 
+#[cfg(any(feature = "esp32p4-camera", feature = "esp32p4-tof"))]
+mod camera;
 mod cmd;
+#[cfg(feature = "esp32p4-tof")]
+mod tof;
+#[cfg(feature = "esp32p4-tof")]
+mod tof_a010;
 #[cfg(feature = "esp32p4-dwc2")]
 mod usb_kbd;
 

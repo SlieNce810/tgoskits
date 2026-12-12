@@ -455,7 +455,9 @@ dependencies = [
  "ax-runtime",
  "ax-std",
  "crab-usb",
+ "esp32p4-peripherals",
  "log",
+ "mmio-api",
  "rdrive",
 ]
 

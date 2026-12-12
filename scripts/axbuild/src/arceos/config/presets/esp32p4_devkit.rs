@@ -104,6 +104,8 @@ pub(super) static ESP32P4_DEVKIT_SHELL: ArceosPreset = ArceosPreset {
         "tlsf",
         "fp-simd",
         "esp32p4-dsi",
+        "esp32p4-camera",
+        "esp32p4-tof",
         "esp32p4-dwc2",
     ]])
     .with_env(&[

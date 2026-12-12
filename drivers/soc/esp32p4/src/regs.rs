@@ -27,6 +27,8 @@ pub const INTMTX_SIZE: usize = 0x800;
 
 /// Interrupt Matrix source index for UART0.
 pub const INTMTX_SRC_UART0: usize = 31;
+/// Interrupt Matrix source index for UART2.
+pub const INTMTX_SRC_UART2: usize = 33;
 /// Interrupt Matrix source index for SYSTIMER Target 0 (Core 0 oneshot alarm).
 pub const INTMTX_SRC_SYSTIMER_TARGET0: usize = 53;
 /// Interrupt Matrix source index for SYSTIMER Target 1 (52-bit counter epoch checkpoint).
@@ -45,13 +47,30 @@ pub const INTMTX_SRC_ASSIST_DEBUG: usize = 127;
 /// UART0 register base (wired to USB-UART bridge on ESP32-P4 DevKit).
 pub const UART0_BASE: usize = 0x500C_A000;
 pub const UART0_SIZE: usize = 0x100;
+/// UART2 register base (general-purpose HP UART).
+pub const UART2_BASE: usize = 0x500C_C000;
+pub const UART2_SIZE: usize = 0x100;
+pub const UART_CLKDIV_SYNC_OFFSET: usize = 0x14;
 pub const UART_FIFO_OFFSET: usize = 0x00;
 pub const UART_INT_RAW_OFFSET: usize = 0x04;
 pub const UART_INT_ST_OFFSET: usize = 0x08;
 pub const UART_INT_ENA_OFFSET: usize = 0x0c;
 pub const UART_INT_CLR_OFFSET: usize = 0x10;
 pub const UART_STATUS_OFFSET: usize = 0x1c;
+pub const UART_CONF0_SYNC_OFFSET: usize = 0x20;
 pub const UART_CONF1_OFFSET: usize = 0x24;
+pub const UART_CLK_CONF_OFFSET: usize = 0x88;
+pub const UART_REG_UPDATE_OFFSET: usize = 0x98;
+pub const UART_CLKDIV_MASK: u32 = 0x0fff;
+pub const UART_CLKDIV_FRAG_SHIFT: u32 = 20;
+pub const UART_CLKDIV_FRAG_MASK: u32 = 0xf << UART_CLKDIV_FRAG_SHIFT;
+pub const UART_CONF0_8N1: u32 = (3 << 2) | (1 << 4);
+pub const UART_CLK_EN: u32 = 1 << 21;
+pub const UART_TX_SCLK_EN: u32 = 1 << 24;
+pub const UART_RX_SCLK_EN: u32 = 1 << 25;
+pub const UART_TX_RST_CORE: u32 = 1 << 26;
+pub const UART_RX_RST_CORE: u32 = 1 << 27;
+pub const UART_REG_UPDATE: u32 = 1 << 0;
 pub const UART_RXFIFO_FULL_INT: u32 = 1 << 0;
 pub const UART_PARITY_ERR_INT: u32 = 1 << 2;
 pub const UART_FRM_ERR_INT: u32 = 1 << 3;
@@ -63,6 +82,9 @@ pub const UART_TXFIFO_CNT_SHIFT: u32 = 16;
 pub const UART_TXFIFO_CNT_MASK: u32 = 0xff;
 /// Hardware UART TX FIFO capacity is 128 bytes; keep headroom before pushing.
 pub const UART_TXFIFO_SAFE_LIMIT: u32 = 120;
+pub const UART_RXFIFO_FULL_THRHD_SHIFT: u32 = 0;
+pub const UART_TXFIFO_EMPTY_THRHD_MASK: u32 = 0xff;
+pub const UART_TXFIFO_EMPTY_THRHD_SHIFT: u32 = 8;
 
 /// Timer Group 0 register base.
 pub const TIMG0_BASE: usize = 0x500C_2000;
@@ -142,15 +164,23 @@ pub const HP_SYS_CLKRST_GDMA_CPU_CLK_EN: u32 = 1 << 13;
 pub const HP_SYS_CLKRST_PSRAM_SYS_CLK_EN: u32 = 1 << 31;
 pub const HP_SYS_CLKRST_SOC_CLK_CTRL1_OFFSET: usize = 0x18;
 pub const HP_SYS_CLKRST_GDMA_SYS_CLK_EN: u32 = 1 << 5;
+pub const HP_SYS_CLKRST_CSI_BRG_SYS_CLK_EN: u32 = 1 << 10;
+pub const HP_SYS_CLKRST_CSI_HOST_SYS_CLK_EN: u32 = 1 << 11;
 pub const HP_SYS_CLKRST_DSI_SYS_CLK_EN: u32 = 1 << 12;
 pub const HP_SYS_CLKRST_USB_OTG20_SYS_CLK_EN: u32 = 1 << 16;
+pub const HP_SYS_CLKRST_UART2_SYS_CLK_EN: u32 = 1 << 20;
 pub const HP_SYS_CLKRST_SOC_CLK_CTRL2_OFFSET: usize = 0x1c;
+pub const HP_SYS_CLKRST_UART2_APB_CLK_EN: u32 = 1 << 9;
 pub const HP_SYS_CLKRST_REF_CLK_CTRL1_OFFSET: usize = 0x28;
 pub const HP_SYS_CLKRST_REF_240M_CLK_EN: u32 = 1 << 30;
 pub const HP_SYS_CLKRST_REF_CLK_CTRL2_OFFSET: usize = 0x2c;
 pub const HP_SYS_CLKRST_REF_20M_CLK_EN: u32 = 1 << 8;
 pub const HP_SYS_CLKRST_PERI_CLK_CTRL00_OFFSET: usize = 0x30;
 pub const HP_SYS_CLKRST_PERI_CLK_CTRL02_OFFSET: usize = 0x38;
+pub const HP_SYS_CLKRST_MIPI_CSI_DPHY_CLK_SRC_SEL_SHIFT: u32 = 2;
+pub const HP_SYS_CLKRST_MIPI_CSI_DPHY_CLK_SRC_SEL_MASK: u32 =
+    0x3 << HP_SYS_CLKRST_MIPI_CSI_DPHY_CLK_SRC_SEL_SHIFT;
+pub const HP_SYS_CLKRST_MIPI_CSI_DPHY_CFG_CLK_EN: u32 = 1 << 4;
 pub const HP_SYS_CLKRST_MIPI_DSI_DPHY_CLK_SRC_SEL_SHIFT: u32 = 30;
 pub const HP_SYS_CLKRST_MIPI_DSI_DPHY_CLK_SRC_SEL_MASK: u32 =
     0x3 << HP_SYS_CLKRST_MIPI_DSI_DPHY_CLK_SRC_SEL_SHIFT;
@@ -177,16 +207,42 @@ pub const HP_SYS_CLKRST_PSRAM_CORE_CLK_EN: u32 = 1 << 15;
 pub const HP_SYS_CLKRST_PSRAM_CORE_CLK_DIV_NUM_SHIFT: u32 = 16;
 pub const HP_SYS_CLKRST_PSRAM_CORE_CLK_DIV_NUM_MASK: u32 =
     0xff << HP_SYS_CLKRST_PSRAM_CORE_CLK_DIV_NUM_SHIFT;
+pub const HP_SYS_CLKRST_PERI_CLK_CTRL112_OFFSET: usize = 0x70;
+pub const HP_SYS_CLKRST_UART2_CLK_SRC_SEL_SHIFT: u32 = 24;
+pub const HP_SYS_CLKRST_UART2_CLK_SRC_SEL_MASK: u32 = 0x3 << HP_SYS_CLKRST_UART2_CLK_SRC_SEL_SHIFT;
+pub const HP_SYS_CLKRST_UART2_CLK_EN: u32 = 1 << 26;
+pub const HP_SYS_CLKRST_PERI_CLK_CTRL113_OFFSET: usize = 0x74;
+pub const HP_SYS_CLKRST_UART2_SCLK_DIV_NUM_MASK: u32 = 0xff;
 pub const HP_SYS_CLKRST_PERI_CLK_CTRL21_OFFSET: usize = 0x98;
+pub const HP_SYS_CLKRST_PERI_CLK_CTRL25_OFFSET: usize = 0xa8;
+pub const HP_SYS_CLKRST_ISP_CLK_SRC_SEL_SHIFT: u32 = 23;
+pub const HP_SYS_CLKRST_ISP_CLK_SRC_SEL_MASK: u32 = 0x3 << HP_SYS_CLKRST_ISP_CLK_SRC_SEL_SHIFT;
+pub const HP_SYS_CLKRST_ISP_CLK_EN: u32 = 1 << 25;
+pub const HP_SYS_CLKRST_PERI_CLK_CTRL26_OFFSET: usize = 0xac;
+pub const HP_SYS_CLKRST_ISP_CLK_DIV_NUM_SHIFT: u32 = 0;
+pub const HP_SYS_CLKRST_ISP_CLK_DIV_NUM_MASK: u32 = 0xff << HP_SYS_CLKRST_ISP_CLK_DIV_NUM_SHIFT;
+pub const HP_SYS_CLKRST_DBG_CLK_CTRL0_OFFSET: usize = 0xe4;
+pub const HP_SYS_CLKRST_DBG_CH0_SEL_SHIFT: u32 = 0;
+pub const HP_SYS_CLKRST_DBG_CH0_SEL_MASK: u32 = 0xff << HP_SYS_CLKRST_DBG_CH0_SEL_SHIFT;
+pub const HP_SYS_CLKRST_DBG_CH0_DIV_NUM_SHIFT: u32 = 24;
+pub const HP_SYS_CLKRST_DBG_CH0_DIV_NUM_MASK: u32 = 0xff << HP_SYS_CLKRST_DBG_CH0_DIV_NUM_SHIFT;
+pub const HP_SYS_CLKRST_DBG_CLK_CTRL1_OFFSET: usize = 0xe8;
+pub const HP_SYS_CLKRST_DBG_CH0_EN: u32 = 1 << 16;
 pub const HP_SYS_CLKRST_ANA_PLL_CTRL0_OFFSET: usize = 0xbc;
 pub const HP_SYS_CLKRST_MSPI_CAL_END: u32 = 1 << 8;
 pub const HP_SYS_CLKRST_MSPI_CAL_STOP: u32 = 1 << 9;
+pub const HP_SYS_CLKRST_HP_RST_EN1_OFFSET: usize = 0xc4;
+pub const HP_SYS_CLKRST_RST_EN_UART2_CORE: u32 = 1 << 10;
+pub const HP_SYS_CLKRST_RST_EN_UART2_APB: u32 = 1 << 15;
 pub const HP_SYS_CLKRST_HP_RST_EN0_OFFSET: usize = 0xc0;
 pub const HP_SYS_CLKRST_RST_EN_CORE1_GLOBAL: u32 = 1 << 8;
 pub const HP_SYS_CLKRST_RST_EN_GDMA: u32 = 1 << 21;
 pub const HP_SYS_CLKRST_RST_EN_DUAL_MSPI_AXI: u32 = 1 << 23;
 pub const HP_SYS_CLKRST_RST_EN_DUAL_MSPI_APB: u32 = 1 << 25;
 pub const HP_SYS_CLKRST_RST_EN_DSI_BRG: u32 = 1 << 26;
+pub const HP_SYS_CLKRST_RST_EN_CSI_HOST: u32 = 1 << 27;
+pub const HP_SYS_CLKRST_RST_EN_CSI_BRG: u32 = 1 << 28;
+pub const HP_SYS_CLKRST_RST_EN_ISP: u32 = 1 << 29;
 pub const HP_SYS_CLKRST_CPU_WAITI_CTRL0_OFFSET: usize = 0xf4;
 pub const HP_SYS_CLKRST_CORE1_WAITI_ICG_EN: u32 = 1 << 1;
 pub const HP_SYS_CLKRST_SYSTIMER_APB_CLK_EN: u32 = 1 << 23;
@@ -330,6 +386,12 @@ pub const LPPERI_BASE: usize = 0x5012_0000;
 pub const LPPERI_SIZE: usize = 0x100;
 pub const LPPERI_CLK_EN_OFFSET: usize = 0x00;
 pub const LPPERI_CK_EN_LP_I2CMST: u32 = 1 << 27;
+pub const LPPERI_CK_EN_LP_I2C: u32 = 1 << 28;
+pub const LPPERI_CORE_CLK_SEL_OFFSET: usize = 0x04;
+pub const LPPERI_LP_I2C_CLK_SEL_SHIFT: u32 = 28;
+pub const LPPERI_LP_I2C_CLK_SEL_MASK: u32 = 0x3 << LPPERI_LP_I2C_CLK_SEL_SHIFT;
+pub const LPPERI_RESET_EN_OFFSET: usize = 0x08;
+pub const LPPERI_RST_EN_LP_I2C: u32 = 1 << 27;
 
 /// Analog I2C Master register base (`I2C_ANA_MST`, used for MPLL configuration).
 pub const I2C_ANA_MST_BASE: usize = 0x5012_4000;
@@ -483,7 +545,17 @@ pub const GPIO_ENABLE_W1TS_OFFSET: usize = 0x024;
 pub const GPIO_ENABLE_W1TC_OFFSET: usize = 0x028;
 pub const GPIO_ENABLE1_W1TS_OFFSET: usize = 0x030;
 pub const GPIO_ENABLE1_W1TC_OFFSET: usize = 0x034;
+/// First GPIO Matrix input selection register (`FUNC1_IN_SEL_CFG`, signal index 1).
+pub const GPIO_FUNC1_IN_SEL_CFG_OFFSET: usize = 0x15c;
+pub const GPIO_FUNC_IN_SIG_SEL: u32 = 1 << 7;
 pub const GPIO_FUNC0_OUT_SEL_CFG_OFFSET: usize = 0x558;
+pub const GPIO_FUNC_OUT_OEN_SEL: u32 = 1 << 10;
+/// GPIO Matrix signal index for UART2_RXD input.
+pub const GPIO_SIG_UART2_RXD_IN_IDX: usize = 16;
+/// GPIO Matrix signal index for UART2_TXD output.
+pub const GPIO_SIG_UART2_TXD_OUT_IDX: u32 = 16;
+/// GPIO Matrix output signal index for `DBG_CH0_CLK` (used for camera XCLK).
+pub const GPIO_SIG_DBG_CH0_CLK_OUT_IDX: u32 = 184;
 /// GPIO Matrix output signal index for simple software-driven GPIO output.
 pub const GPIO_SIG_GPIO_OUT_IDX: u32 = 256;
 
@@ -491,6 +563,8 @@ pub const GPIO_SIG_GPIO_OUT_IDX: u32 = 256;
 pub const IO_MUX_BASE: usize = 0x500E_1000;
 pub const IO_MUX_SIZE: usize = 0x200;
 pub const IO_MUX_GPIO0_OFFSET: usize = 0x04;
+pub const IO_MUX_FUN_WPD: u32 = 1 << 7;
+pub const IO_MUX_FUN_WPU: u32 = 1 << 8;
 pub const IO_MUX_FUN_IE: u32 = 1 << 9;
 pub const IO_MUX_FUN_DRV_SHIFT: u32 = 10;
 pub const IO_MUX_FUN_DRV_MASK: u32 = 0x3 << IO_MUX_FUN_DRV_SHIFT;
@@ -507,7 +581,12 @@ pub const DW_GDMA_CFG0_DMAC_EN: u32 = 1 << 0;
 pub const DW_GDMA_CFG0_INT_EN: u32 = 1 << 1;
 pub const DW_GDMA_CHEN0_OFFSET: usize = 0x018;
 pub const DW_GDMA_CHEN0_CH1_EN: u32 = 1 << 0;
+pub const DW_GDMA_CHEN0_CH2_EN: u32 = 1 << 1;
 pub const DW_GDMA_CHEN0_CH1_EN_WE: u32 = 1 << 8;
+pub const DW_GDMA_CHEN0_CH2_EN_WE: u32 = 1 << 9;
+pub const DW_GDMA_CHEN1_OFFSET: usize = 0x01c;
+pub const DW_GDMA_CHEN1_CH2_ABORT: u32 = 1 << 1;
+pub const DW_GDMA_CHEN1_CH2_ABORT_WE: u32 = 1 << 9;
 pub const DW_GDMA_RESET0_OFFSET: usize = 0x058;
 pub const DW_GDMA_RESET0_DMAC_RST: u32 = 1 << 0;
 pub const DW_GDMA_CH1_SAR0_OFFSET: usize = 0x100;
@@ -524,6 +603,20 @@ pub const DW_GDMA_CH1_LLP1_OFFSET: usize = 0x12c;
 pub const DW_GDMA_CH1_STATUS0_OFFSET: usize = 0x130;
 pub const DW_GDMA_CH1_INTSTATUS_ENABLE0_OFFSET: usize = 0x180;
 pub const DW_GDMA_CH1_INTSTATUS0_OFFSET: usize = 0x188;
+pub const DW_GDMA_CH2_SAR0_OFFSET: usize = 0x200;
+pub const DW_GDMA_CH2_SAR1_OFFSET: usize = 0x204;
+pub const DW_GDMA_CH2_DAR0_OFFSET: usize = 0x208;
+pub const DW_GDMA_CH2_DAR1_OFFSET: usize = 0x20c;
+pub const DW_GDMA_CH2_BLOCK_TS0_OFFSET: usize = 0x210;
+pub const DW_GDMA_CH2_CTL0_OFFSET: usize = 0x218;
+pub const DW_GDMA_CH2_CTL1_OFFSET: usize = 0x21c;
+pub const DW_GDMA_CH2_CFG0_OFFSET: usize = 0x220;
+pub const DW_GDMA_CH2_CFG1_OFFSET: usize = 0x224;
+pub const DW_GDMA_CH2_LLP0_OFFSET: usize = 0x228;
+pub const DW_GDMA_CH2_LLP1_OFFSET: usize = 0x22c;
+pub const DW_GDMA_CH2_INTSTATUS_ENABLE0_OFFSET: usize = 0x280;
+pub const DW_GDMA_CH2_INTSTATUS0_OFFSET: usize = 0x288;
+pub const DW_GDMA_CH2_INTCLEAR0_OFFSET: usize = 0x298;
 
 /// MIPI DSI Host controller register base (`Synopsys DWC_mipi_dsi_host`).
 pub const DSI_HOST_BASE: usize = 0x500A_0000;
@@ -589,3 +682,89 @@ pub const DSI_BRG_RAW_BUF_ALMOST_EMPTY_THRD_OFFSET: usize = 0x8c;
 
 /// MIPI DSI Bridge AXI-DMA write FIFO destination address.
 pub const MIPI_DSI_BRG_MEM_BASE: u32 = 0x5010_5000;
+
+/// LP I2C controller register base (`LP_I2C_NUM_0`).
+pub const LP_I2C_BASE: usize = 0x5012_2000;
+pub const LP_I2C_SIZE: usize = 0x200;
+pub const LP_I2C_SCL_LOW_PERIOD_OFFSET: usize = 0x00;
+pub const LP_I2C_CTR_OFFSET: usize = 0x04;
+pub const LP_I2C_SR_OFFSET: usize = 0x08;
+pub const LP_I2C_TO_OFFSET: usize = 0x0c;
+pub const LP_I2C_FIFO_CONF_OFFSET: usize = 0x18;
+pub const LP_I2C_DATA_OFFSET: usize = 0x1c;
+pub const LP_I2C_INT_RAW_OFFSET: usize = 0x20;
+pub const LP_I2C_INT_CLR_OFFSET: usize = 0x24;
+pub const LP_I2C_SDA_HOLD_OFFSET: usize = 0x30;
+pub const LP_I2C_SDA_SAMPLE_OFFSET: usize = 0x34;
+pub const LP_I2C_SCL_HIGH_PERIOD_OFFSET: usize = 0x38;
+pub const LP_I2C_SCL_START_HOLD_OFFSET: usize = 0x40;
+pub const LP_I2C_SCL_RSTART_SETUP_OFFSET: usize = 0x44;
+pub const LP_I2C_SCL_STOP_HOLD_OFFSET: usize = 0x48;
+pub const LP_I2C_SCL_STOP_SETUP_OFFSET: usize = 0x4c;
+pub const LP_I2C_CLK_CONF_OFFSET: usize = 0x54;
+pub const LP_I2C_COMD0_OFFSET: usize = 0x58;
+
+/// LP GPIO controller register base (`GPIO0..GPIO15`).
+pub const LP_GPIO_BASE: usize = 0x5012_A000;
+pub const LP_GPIO_SIZE: usize = 0x200;
+pub const LP_GPIO_OUT_W1TS_OFFSET: usize = 0x0c;
+pub const LP_GPIO_ENABLE_W1TS_OFFSET: usize = 0x18;
+pub const LP_GPIO_PIN0_OFFSET: usize = 0x34;
+pub const LP_GPIO_FUNC0_IN_SEL_CFG_OFFSET: usize = 0x74;
+pub const LP_GPIO_FUNC0_OUT_SEL_CFG_OFFSET: usize = 0xf4;
+pub const LP_GPIO_PIN_PAD_DRIVER: u32 = 1 << 4;
+pub const LP_GPIO_SIG_I2C_SCL_IDX: u32 = 0;
+pub const LP_GPIO_SIG_I2C_SDA_IDX: u32 = 1;
+
+/// LP IO_MUX controller register base (`PAD0..PAD15`).
+pub const LP_IOMUX_BASE: usize = 0x5012_B000;
+pub const LP_IOMUX_SIZE: usize = 0x100;
+pub const LP_IOMUX_PAD0_OFFSET: usize = 0x08;
+pub const LP_IOMUX_PAD_DRV_SHIFT: u32 = 0;
+pub const LP_IOMUX_PAD_RUE: u32 = 1 << 3;
+pub const LP_IOMUX_PAD_MUX_SEL: u32 = 1 << 4;
+pub const LP_IOMUX_PAD_FUN_SEL_SHIFT: u32 = 5;
+pub const LP_IOMUX_PAD_FUN_SEL_MASK: u32 = 0x3 << LP_IOMUX_PAD_FUN_SEL_SHIFT;
+pub const LP_IOMUX_PAD_FUN_IE: u32 = 1 << 10;
+
+/// MIPI CSI Host controller register base (`Synopsys DWC_mipi_csi2_host`).
+pub const CSI_HOST_BASE: usize = 0x5009_F000;
+pub const CSI_HOST_SIZE: usize = 0x400;
+pub const CSI_HOST_N_LANES_OFFSET: usize = 0x04;
+pub const CSI_HOST_CSI2_RESETN_OFFSET: usize = 0x08;
+pub const CSI_HOST_PHY_SHUTDOWNZ_OFFSET: usize = 0x40;
+pub const CSI_HOST_DPHY_RSTZ_OFFSET: usize = 0x44;
+pub const CSI_HOST_PHY_TEST_CTRL0_OFFSET: usize = 0x50;
+pub const CSI_HOST_PHY_TEST_CTRL1_OFFSET: usize = 0x54;
+pub const CSI_HOST_VC_EXTENSION_OFFSET: usize = 0xc8;
+pub const CSI_HOST_SCRAMBLING_OFFSET: usize = 0x300;
+
+/// MIPI CSI Bridge register base and AXI-DMA read FIFO aperture.
+pub const CSI_BRG_BASE: usize = 0x5009_F800;
+pub const CSI_BRG_SIZE: usize = 0x100;
+pub const CSI_BRG_CLK_EN_OFFSET: usize = 0x00;
+pub const CSI_BRG_CSI_EN_OFFSET: usize = 0x04;
+pub const CSI_BRG_DMA_REQ_CFG_OFFSET: usize = 0x08;
+pub const CSI_BRG_BUF_FLOW_CTL_OFFSET: usize = 0x0c;
+pub const CSI_BRG_DATA_TYPE_CFG_OFFSET: usize = 0x10;
+pub const CSI_BRG_FRAME_CFG_OFFSET: usize = 0x14;
+pub const CSI_BRG_ENDIAN_MODE_OFFSET: usize = 0x18;
+pub const CSI_BRG_INT_RAW_OFFSET: usize = 0x1c;
+pub const CSI_BRG_INT_CLR_OFFSET: usize = 0x20;
+pub const CSI_BRG_HOST_CTRL_OFFSET: usize = 0x40;
+pub const MIPI_CSI_BRG_MEM_BASE: u32 = 0x5010_4000;
+
+/// Image Signal Processor (ISP) register base.
+pub const ISP_BASE: usize = 0x500A_1000;
+pub const ISP_SIZE: usize = 0x300;
+pub const ISP_CLK_EN_OFFSET: usize = 0x04;
+pub const ISP_CNTL_OFFSET: usize = 0x08;
+pub const ISP_FRAME_CFG_OFFSET: usize = 0x10;
+pub const ISP_DEMOSAIC_GRAD_RATIO_OFFSET: usize = 0x5c;
+pub const ISP_INT_ENA_OFFSET: usize = 0x6c;
+pub const ISP_INT_CLR_OFFSET: usize = 0x70;
+pub const ISP_GAMMA_CTRL_OFFSET: usize = 0x74;
+pub const ISP_GAMMA_RY1_OFFSET: usize = 0x78;
+pub const ISP_GAMMA_RX1_OFFSET: usize = 0xa8;
+pub const ISP_COLOR_CTRL_OFFSET: usize = 0x18c;
+pub const ISP_SHADOW_REG_CTRL_OFFSET: usize = 0x270;

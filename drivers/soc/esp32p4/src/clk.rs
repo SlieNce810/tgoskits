@@ -175,6 +175,34 @@ impl Peripherals {
         // freq_mhz = (dc / (dt / 16 MHz)) / 1 MHz = (dc * 16) / dt.
         ((dc.saturating_mul(16) + dt / 2) / dt) as u32
     }
+
+    /// Configures clock-out channel 0 (`DBG_CH0_CLK`) to output 24 MHz derived
+    /// from SPLL (480 MHz / 20) onto `gpio_pin`, or disables it cleanly.
+    pub fn configure_camera_xclk_24mhz(&self, gpio_pin: u8, enable: bool) {
+        let clkrst = self.window(regs::HP_SYS_CLKRST_BASE, regs::HP_SYS_CLKRST_SIZE);
+        let ctrl1 = clkrst.read::<u32>(regs::HP_SYS_CLKRST_DBG_CLK_CTRL1_OFFSET);
+        if enable {
+            // CLKOUT_SIG_SPLL = 1 (480 MHz), divider = 20 (`reg = div - 1 = 19`) => 24 MHz.
+            let ctrl0 = clkrst.read::<u32>(regs::HP_SYS_CLKRST_DBG_CLK_CTRL0_OFFSET);
+            let next_ctrl0 = (ctrl0
+                & !(regs::HP_SYS_CLKRST_DBG_CH0_SEL_MASK
+                    | regs::HP_SYS_CLKRST_DBG_CH0_DIV_NUM_MASK))
+                | (1u32 << regs::HP_SYS_CLKRST_DBG_CH0_SEL_SHIFT)
+                | (19u32 << regs::HP_SYS_CLKRST_DBG_CH0_DIV_NUM_SHIFT);
+            clkrst.write::<u32>(regs::HP_SYS_CLKRST_DBG_CLK_CTRL0_OFFSET, next_ctrl0);
+            clkrst.write::<u32>(
+                regs::HP_SYS_CLKRST_DBG_CLK_CTRL1_OFFSET,
+                ctrl1 | regs::HP_SYS_CLKRST_DBG_CH0_EN,
+            );
+            self.gpio_configure_signal_output(gpio_pin, regs::GPIO_SIG_DBG_CH0_CLK_OUT_IDX, false);
+        } else {
+            clkrst.write::<u32>(
+                regs::HP_SYS_CLKRST_DBG_CLK_CTRL1_OFFSET,
+                ctrl1 & !regs::HP_SYS_CLKRST_DBG_CH0_EN,
+            );
+            self.gpio_configure_output(gpio_pin, false);
+        }
+    }
 }
 
 #[cfg(target_arch = "riscv32")]

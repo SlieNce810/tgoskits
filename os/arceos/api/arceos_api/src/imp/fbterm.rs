@@ -3,13 +3,14 @@
 //! Renders a bordered terminal window (title bar + scrollable monospace viewport)
 //! into the active `ax_display` boot framebuffer (`Rgb565` or `Xrgb8888`/`Argb8888`).
 
-use alloc::{vec, vec::Vec};
+use alloc::{string::String, vec, vec::Vec};
 use core::sync::atomic::{AtomicBool, Ordering};
 
 use ax_display::{DisplayInfo, PixelFormat};
 use ax_task::sync::Mutex;
 
 static FB_MIRROR_ENABLED: AtomicBool = AtomicBool::new(false);
+static FB_MIRROR_PAUSED: AtomicBool = AtomicBool::new(false);
 static FB_TERM: Mutex<Option<FbTerminal>> = Mutex::new(None);
 
 const FONT_W: usize = 8;
@@ -38,13 +39,28 @@ pub fn enable(title: &str) -> bool {
         return false;
     };
     let mut guard = FB_TERM.lock();
-    let term = FbTerminal::new(info);
-    let ok = term.draw_chrome_and_clear(title);
+    let term = FbTerminal::new(info, title);
+    let ok = term.redraw_all();
     if ok {
         *guard = Some(term);
+        FB_MIRROR_PAUSED.store(false, Ordering::Release);
         FB_MIRROR_ENABLED.store(true, Ordering::Release);
     }
     ok
+}
+
+/// Pauses or resumes framebuffer console redraws while preserving cell history.
+///
+/// Resuming (`paused == false`) repaints the terminal window and buffered contents.
+pub fn set_paused(paused: bool) {
+    if !is_enabled() {
+        return;
+    }
+    let guard = FB_TERM.lock();
+    FB_MIRROR_PAUSED.store(paused, Ordering::Release);
+    if !paused && let Some(term) = guard.as_ref() {
+        let _ = term.redraw_all();
+    }
 }
 
 /// Returns `true` if framebuffer console mirroring is currently active.
@@ -66,6 +82,7 @@ pub fn write_bytes(bytes: &[u8]) {
 
 struct FbTerminal {
     info: DisplayInfo,
+    title: String,
     body_x: usize,
     body_y: usize,
     body_w: usize,
@@ -78,7 +95,7 @@ struct FbTerminal {
 }
 
 impl FbTerminal {
-    fn new(info: DisplayInfo) -> Self {
+    fn new(info: DisplayInfo, title: &str) -> Self {
         let w = info.width as usize;
         let h = info.height as usize;
         let win_x = MARGIN.min(w / 4);
@@ -93,6 +110,7 @@ impl FbTerminal {
         let rows = (body_h / LINE_PITCH).max(1);
         Self {
             info,
+            title: String::from(title),
             body_x,
             body_y,
             body_w,
@@ -105,7 +123,7 @@ impl FbTerminal {
         }
     }
 
-    fn draw_chrome_and_clear(&self, title: &str) -> bool {
+    fn draw_chrome(&self, fb: &mut [u8], info: DisplayInfo) {
         let w = self.info.width as usize;
         let h = self.info.height as usize;
         let win_x = MARGIN.min(w / 4);
@@ -113,51 +131,68 @@ impl FbTerminal {
         let win_w = w.saturating_sub(win_x * 2);
         let win_h = h.saturating_sub(win_y * 2);
 
+        // Desktop background
+        fill_rect(fb, info, 0, 0, w, h, COL_DESKTOP);
+        // Window outer border
+        fill_rect(fb, info, win_x, win_y, win_w, win_h, COL_BORDER);
+        // Title bar
+        fill_rect(
+            fb,
+            info,
+            win_x + 1,
+            win_y + 1,
+            win_w.saturating_sub(2),
+            TITLE_BAR_H,
+            COL_TITLE_BG,
+        );
+        // Traffic-light window dots
+        let dot_y = win_y + 1 + (TITLE_BAR_H.saturating_sub(10)) / 2;
+        fill_rect(fb, info, win_x + 14, dot_y, 10, 10, COL_DOT_RED);
+        fill_rect(fb, info, win_x + 30, dot_y, 10, 10, COL_DOT_YELLOW);
+        fill_rect(fb, info, win_x + 46, dot_y, 10, 10, COL_DOT_GREEN);
+        // Title string
+        let title_y = win_y + 1 + (TITLE_BAR_H.saturating_sub(FONT_H)) / 2;
+        let mut tx = win_x + 70;
+        for &b in self.title.as_bytes() {
+            if tx + FONT_W > win_x + win_w.saturating_sub(8) {
+                break;
+            }
+            draw_glyph(fb, info, tx, title_y, b, COL_TITLE_FG, COL_TITLE_BG);
+            tx += FONT_W;
+        }
+        // Terminal body background
+        fill_rect(
+            fb,
+            info,
+            win_x + 1,
+            win_y + 1 + TITLE_BAR_H,
+            win_w.saturating_sub(2),
+            win_h.saturating_sub(2 + TITLE_BAR_H),
+            COL_TERM_BG,
+        );
+    }
+
+    fn redraw_body_cells(&self, fb: &mut [u8], info: DisplayInfo) {
+        for row in 0..self.rows {
+            let y = self.body_y + row * LINE_PITCH;
+            for col in 0..self.cols {
+                let ch = self.cells[row * self.cols + col];
+                if ch != b' ' {
+                    let x = self.body_x + col * FONT_W;
+                    draw_glyph(fb, info, x, y, ch, COL_TERM_FG, COL_TERM_BG);
+                }
+            }
+        }
+        self.draw_cursor(fb, info, true);
+    }
+
+    fn redraw_all(&self) -> bool {
         // SAFETY: `ax_display::with_framebuffer` serializes exclusive CPU access
         // under the GPU runtime lock and flushes cache lines before returning.
         let res = unsafe {
             ax_display::with_framebuffer(&mut |fb, info| {
-                // Desktop background
-                fill_rect(fb, info, 0, 0, w, h, COL_DESKTOP);
-                // Window outer border
-                fill_rect(fb, info, win_x, win_y, win_w, win_h, COL_BORDER);
-                // Title bar
-                fill_rect(
-                    fb,
-                    info,
-                    win_x + 1,
-                    win_y + 1,
-                    win_w.saturating_sub(2),
-                    TITLE_BAR_H,
-                    COL_TITLE_BG,
-                );
-                // Traffic-light window dots
-                let dot_y = win_y + 1 + (TITLE_BAR_H.saturating_sub(10)) / 2;
-                fill_rect(fb, info, win_x + 14, dot_y, 10, 10, COL_DOT_RED);
-                fill_rect(fb, info, win_x + 30, dot_y, 10, 10, COL_DOT_YELLOW);
-                fill_rect(fb, info, win_x + 46, dot_y, 10, 10, COL_DOT_GREEN);
-                // Title string
-                let title_y = win_y + 1 + (TITLE_BAR_H.saturating_sub(FONT_H)) / 2;
-                let mut tx = win_x + 70;
-                for &b in title.as_bytes() {
-                    if tx + FONT_W > win_x + win_w.saturating_sub(8) {
-                        break;
-                    }
-                    draw_glyph(fb, info, tx, title_y, b, COL_TITLE_FG, COL_TITLE_BG);
-                    tx += FONT_W;
-                }
-                // Terminal body background
-                fill_rect(
-                    fb,
-                    info,
-                    win_x + 1,
-                    win_y + 1 + TITLE_BAR_H,
-                    win_w.saturating_sub(2),
-                    win_h.saturating_sub(2 + TITLE_BAR_H),
-                    COL_TERM_BG,
-                );
-                // Initial cursor
-                self.draw_cursor(fb, info, true);
+                self.draw_chrome(fb, info);
+                self.redraw_body_cells(fb, info);
             })
         };
         if res.is_err() {
@@ -202,6 +237,10 @@ impl FbTerminal {
             }
         }
 
+        if FB_MIRROR_PAUSED.load(Ordering::Acquire) {
+            return;
+        }
+
         // SAFETY: Exclusive CPU framebuffer access serialized under the GPU lock.
         let res = unsafe {
             ax_display::with_framebuffer(&mut |fb, info| {
@@ -215,16 +254,7 @@ impl FbTerminal {
                         self.body_h,
                         COL_TERM_BG,
                     );
-                    for row in 0..self.rows {
-                        let y = self.body_y + row * LINE_PITCH;
-                        for col in 0..self.cols {
-                            let ch = self.cells[row * self.cols + col];
-                            if ch != b' ' {
-                                let x = self.body_x + col * FONT_W;
-                                draw_glyph(fb, info, x, y, ch, COL_TERM_FG, COL_TERM_BG);
-                            }
-                        }
-                    }
+                    self.redraw_body_cells(fb, info);
                 } else {
                     // Erase previous cursor cell with its underlying character.
                     let (pc, pr) = prev_cursor;
