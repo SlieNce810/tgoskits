@@ -65,6 +65,7 @@ where
     completion_irq_enabled: bool,
     init_request: Option<crate::sdio::init::SdMmcInitRequest<H>>,
     init_status: Option<Arc<BlockInitStatus>>,
+    ready_pending: bool,
     register_retry_after: Option<Duration>,
     supports_flush: bool,
     cache_enabled: bool,
@@ -107,6 +108,7 @@ where
             completion_irq_enabled: false,
             init_request: None,
             init_status: None,
+            ready_pending: false,
             register_retry_after: None,
             supports_flush,
             cache_enabled: false,
@@ -178,6 +180,13 @@ where
     /// request. Command and data continuation remains dormant until
     /// `drain_completions` consumes an acknowledged IRQ.
     fn advance_initialization(&mut self, cause: ProgressCause) -> Result<bool, BlkError> {
+        if core::mem::take(&mut self.ready_pending) {
+            self.register_retry_after = None;
+            if let Some(status) = &self.init_status {
+                status.mark_ready(self.config.capacity_blocks());
+            }
+            return Ok(true);
+        }
         if self.command_queue_enable.is_some() {
             return self.advance_command_queue_enable(cause);
         }
@@ -276,8 +285,8 @@ where
                     return Ok(false);
                 }
                 self.restore_legacy_limits();
-                self.publish_ready(capacity_blocks);
-                Ok(true)
+                self.stage_ready(capacity_blocks);
+                Ok(false)
             }
             Err(error) => {
                 self.register_retry_after = None;
@@ -306,8 +315,8 @@ where
                 if enabling.rolling_back {
                     self.register_retry_after = None;
                     self.restore_legacy_limits();
-                    self.publish_ready(enabling.capacity_blocks);
-                    return Ok(true);
+                    self.stage_ready(enabling.capacity_blocks);
+                    return Ok(false);
                 }
                 let accelerator = self.accelerator.as_mut().ok_or(BlkError::InvalidRequest)?;
                 if let Err(error) = accelerator.activate(enabling.activation, &mut self.config) {
@@ -352,7 +361,7 @@ where
                 self.register_retry_after = None;
                 self.config.limits.max_write_zeroes_blocks =
                     self.trim_support.map_or(0, |support| support.max_blocks());
-                self.publish_ready(enabling.capacity_blocks);
+                self.stage_ready(enabling.capacity_blocks);
                 info!(
                     "sdmmc block init complete with command queue: rca={} depth={}",
                     enabling.activation.rca, self.config.limits.max_inflight
@@ -369,10 +378,12 @@ where
         }
     }
 
-    fn publish_ready(&self, capacity_blocks: u64) {
-        if let Some(status) = &self.init_status {
-            status.mark_ready(capacity_blocks);
-        }
+    fn stage_ready(&mut self, capacity_blocks: u64) {
+        // Let the runtime publish the final queue geometry and limits when this
+        // call returns. An earlier controller event can observe Ready as soon
+        // as it is set, so publish it on the next queue advance.
+        self.ready_pending = true;
+        self.register_retry_after = Some(INIT_REGISTER_RETRY_DELAY);
         info!(
             "sdmmc block init complete: kind={:?} high_capacity={} rca={} capacity_blocks={} \
              cache_enabled={}",
@@ -392,7 +403,7 @@ where
     }
 
     fn initialization_pending(&self) -> bool {
-        self.init_request.is_some() || self.command_queue_enable.is_some()
+        self.init_request.is_some() || self.command_queue_enable.is_some() || self.ready_pending
     }
 
     fn submit_data(&mut self, mut request: OwnedRequest) -> Result<RequestId, SubmitError> {
@@ -866,6 +877,12 @@ where
                     .map_err(map_dev_err_to_blk_err),
             );
             self.completion_irq_enabled = false;
+        }
+        if core::mem::take(&mut self.ready_pending) {
+            self.register_retry_after = None;
+            if let Some(status) = &self.init_status {
+                status.mark_failed();
+            }
         }
         if let Some(mut request) = self.init_request.take() {
             remember(

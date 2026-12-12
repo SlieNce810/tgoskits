@@ -177,7 +177,11 @@ impl<H: SdMmcIrqHost> SdMmcCard<H> {
             SdMmcInitState::PollAcmd41Cmd55 => match self.host.advance_command_response(cause) {
                 Ok(CommandResponseProgress::Pending) => Ok(OperationProgress::Pending),
                 Ok(CommandResponseProgress::Complete(_)) => {
-                    let acmd41 = crate::cmd::cmd41_with_s18r(request.sd_v2, 0xFF8000, true);
+                    let switch_voltage = request.sd_v2
+                        && self.sd_speed_selection_enabled
+                        && self.sd_uhs_selection_enabled;
+                    let acmd41 =
+                        crate::cmd::cmd41_with_s18r(request.sd_v2, 0xFF8000, switch_voltage);
                     self.host.submit_command(&acmd41)?;
                     request.state = SdMmcInitState::PollAcmd41;
                     Ok(OperationProgress::Pending)

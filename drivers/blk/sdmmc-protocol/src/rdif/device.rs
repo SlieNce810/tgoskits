@@ -1,10 +1,11 @@
 use alloc::{boxed::Box, string::String, sync::Arc, vec};
-use core::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
 use rdif_block::{
     BlkError, BlockController, ControllerEvent, ControllerState, ControllerUpdate, DeviceInfo,
     DriverGeneric, HardIrqHandler, HardwareQueue, IrqEndpoint, IrqQueueMask,
 };
+use spin::Once;
 
 use crate::{
     rdif::{
@@ -22,7 +23,7 @@ const INIT_FAILED: u8 = 2;
 
 pub(super) struct BlockInitStatus {
     state: AtomicU8,
-    capacity_blocks: AtomicU64,
+    capacity_blocks: Once<u64>,
     controller_wake: AtomicBool,
 }
 
@@ -30,7 +31,7 @@ impl BlockInitStatus {
     fn initialized(capacity_blocks: u64) -> Self {
         Self {
             state: AtomicU8::new(INIT_READY),
-            capacity_blocks: AtomicU64::new(capacity_blocks),
+            capacity_blocks: Once::initialized(capacity_blocks),
             controller_wake: AtomicBool::new(false),
         }
     }
@@ -38,14 +39,13 @@ impl BlockInitStatus {
     fn initializing() -> Self {
         Self {
             state: AtomicU8::new(INIT_INITIALIZING),
-            capacity_blocks: AtomicU64::new(0),
+            capacity_blocks: Once::new(),
             controller_wake: AtomicBool::new(true),
         }
     }
 
     pub(super) fn mark_ready(&self, capacity_blocks: u64) {
-        self.capacity_blocks
-            .store(capacity_blocks, Ordering::Release);
+        self.capacity_blocks.call_once(|| capacity_blocks);
         self.state.store(INIT_READY, Ordering::Release);
         self.controller_wake.store(false, Ordering::Release);
     }
@@ -60,7 +60,7 @@ impl BlockInitStatus {
     }
 
     fn capacity_blocks(&self) -> u64 {
-        self.capacity_blocks.load(Ordering::Acquire)
+        self.capacity_blocks.get().copied().unwrap_or(0)
     }
 
     fn controller_state(&self) -> Result<ControllerState, BlkError> {

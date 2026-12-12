@@ -16,6 +16,7 @@ default = ["arceos"]
 arceos = ["dep:ax-std", "ax-std/arceos", "ax-std/fatfs", "ax-std/nvme"]
 arceos-nommu = ["dep:ax-std", "ax-std/arceos-core", "ax-std/fs"]
 esp32p4-dsi = ["ax-std/esp32p4-dsi"]
+esp32p4-sdmmc = ["ax-std/esp32p4-sdmmc"]
 esp32p4-camera = ["esp32p4-dsi", "dep:esp32p4-peripherals", "dep:mmio-api"]
 esp32p4-tof = ["esp32p4-camera"]
 esp32p4-dwc2 = [

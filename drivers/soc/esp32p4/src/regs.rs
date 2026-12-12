@@ -576,6 +576,11 @@ pub const IO_MUX_FUNC_GPIO: u32 = 1;
 /// Synopsys DW-AXI-DMAC (`DW_GDMA`) register base for MIPI DSI/CSI streaming.
 pub const DW_GDMA_BASE: usize = 0x5008_1000;
 pub const DW_GDMA_SIZE: usize = 0x500;
+
+/// SDHOST (Synopsys DW MMC) register window.
+pub const SDMMC_BASE: usize = 0x5008_3000;
+pub const SDMMC_SIZE: usize = 0x1000;
+pub const INTMTX_SRC_SDMMC: usize = 23;
 pub const DW_GDMA_CFG0_OFFSET: usize = 0x010;
 pub const DW_GDMA_CFG0_DMAC_EN: u32 = 1 << 0;
 pub const DW_GDMA_CFG0_INT_EN: u32 = 1 << 1;

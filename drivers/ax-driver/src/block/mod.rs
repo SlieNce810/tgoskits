@@ -11,6 +11,8 @@ mod irq_bound;
 
 #[cfg(feature = "cv181x-sdhci")]
 mod cvsd;
+#[cfg(all(feature = "esp32p4-sdmmc", target_arch = "riscv32"))]
+mod esp32p4_sdmmc;
 #[cfg(feature = "k230-sdhci")]
 mod k230_sdhci;
 #[cfg(feature = "nvme")]

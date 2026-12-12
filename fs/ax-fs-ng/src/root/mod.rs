@@ -25,7 +25,10 @@ use axfs_ng_vfs::{CreateAttr, CreateSpec, NodePermission, NodeType};
 #[cfg(all(feature = "native-block", feature = "host-test"))]
 pub use grow::host_test;
 
-pub use self::cmdline::{RootAction, RootRequest, RootSelector};
+pub use self::{
+    automount::mount_first_volume,
+    cmdline::{RootAction, RootRequest, RootSelector},
+};
 use self::{
     automount::{ensure_mountpoint_dir_result, mount_additional_partitions},
     cmdline::{root_is_readonly, root_value},
@@ -723,6 +726,7 @@ impl BlockFamily {
                 | "rockchip-dwmmc"
                 | "k230-sdhci"
                 | "cvsd"
+                | "esp32p4-sdmmc"
                 | "starfive-jh7110-mmc"
                 | "phytium-mci",
             ) => Self::Mmc,

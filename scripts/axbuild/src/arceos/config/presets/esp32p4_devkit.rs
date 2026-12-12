@@ -107,6 +107,7 @@ pub(super) static ESP32P4_DEVKIT_SHELL: ArceosPreset = ArceosPreset {
         "esp32p4-camera",
         "esp32p4-tof",
         "esp32p4-dwc2",
+        "esp32p4-sdmmc",
     ]])
     .with_env(&[
         ("AX_BOARD", "esp32p4-devkit-full"),

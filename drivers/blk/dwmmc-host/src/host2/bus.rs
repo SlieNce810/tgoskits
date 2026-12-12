@@ -101,14 +101,14 @@ impl DwMmc {
                 }
                 Ok(BusRequestState::SetClock(DwMmcClockState::Start {
                     speed: Some(speed),
-                    target_hz,
+                    target_hz: target_hz.min(self.max_clock_hz),
                     wait_prvdata_complete: true,
                 }))
             }
             sdmmc_host::BusOp::SetClockHz(sdmmc_host::ClockHz(hz)) => {
                 Ok(BusRequestState::SetClock(DwMmcClockState::Start {
                     speed: None,
-                    target_hz: hz,
+                    target_hz: hz.min(self.max_clock_hz),
                     wait_prvdata_complete: true,
                 }))
             }
@@ -366,9 +366,7 @@ impl DwMmc {
                 Ok(sdmmc_host::RequestProgress::WaitingForIrq)
             }
             DwMmcClockState::Enable => {
-                self.regs
-                    .clkena()
-                    .write(crate::regs::ClkEna::new().with_cclk_enable(1));
+                self.regs.clkena().write(self.enabled_card_clock());
                 self.start_update_clock(false, true);
                 *state = DwMmcClockState::WaitEnable { polls: 0 };
                 Ok(sdmmc_host::RequestProgress::WaitingForIrq)
@@ -386,7 +384,7 @@ impl DwMmc {
         self.regs.cmd().write(
             crate::regs::Cmd::new()
                 .with_start_cmd(true)
-                .with_use_hold_reg(false)
+                .with_use_hold_reg(self.gate_idle_clock)
                 .with_wait_prvdata_complete(wait_prvdata_complete)
                 .with_update_clock_registers_only(true)
                 .with_volt_switch(voltage_switch),

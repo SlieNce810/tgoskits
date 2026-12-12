@@ -8,6 +8,7 @@ use someboot as _;
 pub mod cache;
 pub mod console;
 mod mem;
+pub mod sdmmc;
 pub mod smp;
 pub mod timer;
 pub mod usb_otg;

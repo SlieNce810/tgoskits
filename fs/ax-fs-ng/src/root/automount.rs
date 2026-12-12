@@ -3,9 +3,46 @@ use alloc::{format, string::String};
 use axfs_ng_vfs::{CreateAttr, CreateSpec, Location, NodePermission, NodeType, VfsError};
 
 use super::{
-    AutomaticFilesystems, DetectedPartition, DiscoveredDisk, PartitionInfo, describe_partition,
+    AutomaticFilesystems, DetectedPartition, DiscoveredDisk, PartitionInfo, collect_disks,
+    describe_partition,
 };
 use crate::{BlockFilesystemType, fs};
+
+/// Mounts the first matching volume on a discovered block device into the root namespace.
+///
+/// Returns false if no device or compatible volume is present.
+pub fn mount_first_volume(
+    device_name: &str,
+    kind: BlockFilesystemType,
+    mount_path: &str,
+) -> axfs_ng_vfs::VfsResult<bool> {
+    let devices = super::BlockRuntime::installed_devices().ok_or(VfsError::NoSuchDevice)?;
+    let devices = devices
+        .iter()
+        .filter(|device| device.device_info().name == Some(device_name))
+        .cloned();
+    let disks = collect_disks(devices).map_err(crate::block_error_to_vfs_error)?;
+    let Some(disk) = disks.into_iter().next() else {
+        return Ok(false);
+    };
+    let descriptor = if disk.raw_filesystem == Some(kind) {
+        disk.layout
+    } else if let Some(partition) = disk.partitions.iter().find(|p| p.filesystem == Some(kind)) {
+        disk.layout
+            .subregion(partition.info.region)
+            .map_err(crate::block_error_to_vfs_error)?
+    } else {
+        return Ok(false);
+    };
+    let filesystem = fs::new_from_handle_with_kind(disk.handle, &descriptor, kind)?;
+    let context = crate::highlevel::ROOT_FS_CONTEXT
+        .get()
+        .ok_or(VfsError::NoSuchDevice)?;
+    let root = context.lock().root_dir().clone();
+    let mountpoint = ensure_mountpoint_dir_result(&root, mount_path)?;
+    mount_additional_filesystem(&mountpoint, &filesystem)?;
+    Ok(true)
+}
 
 pub(super) fn mount_additional_partitions(
     root: &Location,

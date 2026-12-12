@@ -10,12 +10,21 @@
 //! [`SdMmcHost`]: sdmmc_protocol::sdio::SdMmcHost
 
 use alloc::{boxed::Box, sync::Arc};
+#[cfg(target_has_atomic = "64")]
+use core::sync::atomic::AtomicU64;
 use core::{
+    num::NonZeroU32,
     ptr::NonNull,
-    sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering},
+    sync::atomic::{AtomicBool, AtomicU32, Ordering},
 };
 
 use dma_api::{DeviceDma, DmaConstraints};
+#[cfg(all(
+    target_arch = "riscv32",
+    feature = "riscv32-m-mode",
+    not(target_has_atomic = "64")
+))]
+use kernutil::atomic::AtomicU64;
 use mmio_api::MmioRaw;
 use sdmmc_protocol::{
     error::{Error, ErrorContext, Phase},
@@ -203,6 +212,9 @@ pub struct DwMmc {
     pub(crate) regs: VolatilePtr<'static, RegisterBlock>,
     pub(crate) base_addr: usize,
     pub(crate) ref_clock_hz: u32,
+    pub(crate) max_clock_hz: u32,
+    pub(crate) gate_idle_clock: bool,
+    preserve_fifo_thresholds: bool,
     pub(crate) fifo_config: FifoConfig,
     pub(crate) card_detect: CardDetect,
     pub(crate) ext_clock: Option<Box<dyn HostClock>>,
@@ -235,6 +247,9 @@ impl DwMmc {
             regs,
             base_addr: base.as_ptr() as usize,
             ref_clock_hz: 0,
+            max_clock_hz: u32::MAX,
+            gate_idle_clock: false,
+            preserve_fifo_thresholds: false,
             fifo_config: FifoConfig::default(),
             card_detect: CardDetect::ControllerActiveLow,
             ext_clock: None,
@@ -293,6 +308,22 @@ impl DwMmc {
         self.ref_clock_hz = ref_clock_hz;
     }
 
+    /// Limits the downstream card clock to the board's supported rate.
+    pub fn set_clock_limit(&mut self, max_clock_hz: NonZeroU32) {
+        self.max_clock_hz = max_clock_hz.get();
+    }
+
+    /// Configures automatic clock gating between card commands.
+    pub fn set_card_clock_auto_gate(&mut self, enabled: bool) {
+        self.gate_idle_clock = enabled;
+    }
+
+    pub(crate) fn enabled_card_clock(&self) -> ClkEna {
+        ClkEna::new()
+            .with_cclk_enable(1)
+            .with_cclk_low_power(u16::from(self.gate_idle_clock))
+    }
+
     /// Current controller reference clock used by the DWMMC divider logic.
     pub fn reference_clock(&self) -> u32 {
         self.ref_clock_hz
@@ -301,6 +332,11 @@ impl DwMmc {
     /// Install the FIFO capability supplied by the SoC integration.
     pub fn set_fifo_config(&mut self, config: FifoConfig) {
         self.fifo_config = config;
+    }
+
+    /// Keeps the hardware FIFO thresholds and IDMAC burst size at their reset values.
+    pub fn preserve_fifo_thresholds(&mut self) {
+        self.preserve_fifo_thresholds = true;
     }
 
     pub const fn fifo_config(&self) -> FifoConfig {
@@ -487,14 +523,7 @@ impl DwMmc {
 
         // 2. Compute a divider. CLKDIV value `n` divides the
         //    reference by `2 * n` (n = 0 means bypass / 1:1).
-        let div: u8 = if self.ref_clock_hz == 0 || target_hz == 0 || target_hz >= self.ref_clock_hz
-        {
-            0
-        } else {
-            let raw = self.ref_clock_hz.div_ceil(2 * target_hz);
-            // Saturate: divider field is 8 bits, max 0xFF.
-            raw.min(0xFF) as u8
-        };
+        let div = crate::dwmmc_clock_divisor(self.ref_clock_hz, target_hz.min(self.max_clock_hz));
         self.regs
             .clkdiv()
             .write(ClkDiv::new().with_clk_divider0(div));
@@ -503,7 +532,7 @@ impl DwMmc {
         // 3. Re-enable the bus clock for card 0. Bit 0 in
         //    `cclk_enable` controls card 0 — that's the only slot
         //    we drive in this MVP.
-        self.regs.clkena().write(ClkEna::new().with_cclk_enable(1));
+        self.regs.clkena().write(self.enabled_card_clock());
         self.send_update_clock()?;
 
         Ok(())
@@ -516,7 +545,7 @@ impl DwMmc {
         self.regs.cmd().write(
             Cmd::new()
                 .with_start_cmd(true)
-                .with_use_hold_reg(false)
+                .with_use_hold_reg(self.gate_idle_clock)
                 .with_wait_prvdata_complete(false)
                 .with_update_clock_registers_only(true),
         );
@@ -540,9 +569,11 @@ impl DwMmc {
 
     pub(crate) fn program_linux_init_baseline(&self) {
         self.regs.tmout().write(DEFAULT_TMOUT);
-        self.regs
-            .fifoth()
-            .write(self.fifo_config.baseline_threshold());
+        if !self.preserve_fifo_thresholds {
+            self.regs
+                .fifoth()
+                .write(self.fifo_config.baseline_threshold());
+        }
         self.regs.clksrc().write(0);
     }
 
@@ -611,9 +642,11 @@ impl DwMmc {
 
     /// Program block size + total byte count for the next data phase.
     pub(crate) fn program_data_phase(&self, block_size: u32, block_count: u32) {
-        self.regs
-            .fifoth()
-            .write(self.fifo_config.dma_threshold(block_size));
+        if !self.preserve_fifo_thresholds {
+            self.regs
+                .fifoth()
+                .write(self.fifo_config.dma_threshold(block_size));
+        }
         self.regs
             .blksiz()
             .write(BlkSiz::new().with_block_size(block_size as u16));

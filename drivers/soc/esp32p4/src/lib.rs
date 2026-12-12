@@ -20,6 +20,7 @@ pub mod mipi_csi;
 pub mod mipi_dsi;
 pub mod psram;
 pub mod regs;
+pub mod sdmmc;
 #[cfg(target_arch = "riscv32")]
 pub mod smp;
 #[cfg(target_arch = "riscv32")]
@@ -57,6 +58,7 @@ pub const MMIO_RANGES: &[(usize, usize)] = &[
     (regs::USB2_OTG_BASE, regs::USB2_OTG_SIZE),
     (regs::USB_WRAP_BASE, regs::USB_WRAP_SIZE),
     (regs::DW_GDMA_BASE, regs::DW_GDMA_SIZE),
+    (regs::SDMMC_BASE, regs::SDMMC_SIZE),
     (regs::PSRAM_MSPI0_BASE, regs::PSRAM_MSPI0_SIZE),
     (regs::PSRAM_MSPI1_BASE, regs::PSRAM_MSPI1_SIZE),
     (regs::USB_UTMI_PHY_BASE, regs::USB_UTMI_PHY_SIZE),

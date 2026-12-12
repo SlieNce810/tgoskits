@@ -73,6 +73,7 @@ starry-init = ["fs"]
 deferred-rootfs = ["fs"]
 ext4fs = ["fs", "dep:axfs-backends", "axfs-backends/ext4", "axfs-backends/vfs"]
 fatfs = ["fs", "dep:axfs-backends", "axfs-backends/fat"]
+esp32p4-sdmmc = ["fatfs", "ax-driver/esp32p4-sdmmc"]
 input = ["paging", "rdrive", "dep:ax-input", "ax-driver/input"]
 net = [
   "paging",

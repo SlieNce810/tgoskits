@@ -18,5 +18,10 @@ log.workspace = true
 dma-api.workspace = true
 mmio-api.workspace = true
 
+[target.'cfg(target_arch = "riscv32")'.dependencies]
+kernutil = { workspace = true, optional = true }
+
 [features]
 default = []
+# The mailbox fallback masks mstatus.MIE and requires machine mode.
+riscv32-m-mode = ["dep:kernutil"]

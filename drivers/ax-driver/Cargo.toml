@@ -29,6 +29,14 @@ virtio-snd = ["audio", "pci", "virtio", "dep:virtio-snd"]
 display = ["dep:rdif-display", "dep:rdif-gpu"]
 gpu = ["display"]
 esp32p4-dsi = ["gpu", "dep:esp32p4-peripherals"]
+esp32p4-sdmmc = [
+    "block",
+    "dep:esp32p4-peripherals",
+    "dep:dwmmc-host",
+    "dwmmc-host/riscv32-m-mode",
+    "dep:sdmmc-protocol",
+    "sdmmc-protocol/rdif",
+]
 input = ["dep:rdif-input"]
 vsock = ["dep:rdif-vsock"]
 rtc = ["dep:riscv_goldfish", "dep:ax-arm-pl031", "dep:x86"]

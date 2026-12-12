@@ -321,6 +321,17 @@ fn maintenance_drains_engine_and_runs_legacy_trim_before_resume_or_terminal_erro
             }
         }
         assert_ne!(queue.info().limits.max_write_zeroes_blocks, 0);
+        let ready_info = queue.info().device;
+        let pending = controller.advance(ControllerEvent::RegisterRetry).unwrap();
+        assert_eq!(
+            pending.controller_state(),
+            ControllerState::WaitingForIrq,
+            "an older controller event must not publish Ready before the final queue snapshot"
+        );
+        queue.advance_register_retry(&mut completed).unwrap();
+        let mut ready = controller.advance(ControllerEvent::RegisterRetry).unwrap();
+        assert_eq!(ready.controller_state(), ControllerState::Ready);
+        assert_eq!(ready.take_device_info(), Some(ready_info));
         trace.lock().unwrap().clear();
         let mut accepted = AcceptedIds::default();
         let mut flush = OwnedRequestBatch::from_iter([OwnedRequest {

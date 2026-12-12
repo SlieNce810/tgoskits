@@ -113,6 +113,8 @@ fn parse_gpio(direction: &str, value: &str) -> Result<u8, String> {
             "the LCD panel"
         }
         24..=27 => "the USB PHYs",
+        #[cfg(feature = "esp32p4-sdmmc")]
+        4 | 39..=45 => "the microSD slot",
         // The onboard UART-DEBUG connector and the DevKit header UART0 route.
         37 | 38 | 51 | 52 => "the UART0 console",
         _ => return Ok(pin),

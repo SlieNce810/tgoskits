@@ -1,6 +1,9 @@
 use ax_plat::irq::*;
 use somehal::{
-    arch::usb_otg::{self, USB_OTG_VECTOR},
+    arch::{
+        sdmmc,
+        usb_otg::{self, USB_OTG_VECTOR},
+    },
     console::{self, UART0_VECTOR},
     smp::{self, IPI_VECTOR},
     timer::{self, VECTOR},
@@ -12,7 +15,12 @@ const TIMER: IrqId = IrqId::new(IrqDomainId(0), HwIrq(VECTOR as u32));
 const IPI: IrqId = IrqId::new(IrqDomainId(0), HwIrq(IPI_VECTOR as u32));
 pub(super) const UART0: IrqId = IrqId::new(IrqDomainId(0), HwIrq(UART0_VECTOR as u32));
 const USB_OTG: IrqId = IrqId::new(IrqDomainId(0), HwIrq(USB_OTG_VECTOR as u32));
+const SDMMC: IrqId = IrqId::new(IrqDomainId(0), HwIrq(sdmmc::SDMMC_VECTOR as u32));
 const RISCV_CLIC_EXCCODE_MASK: usize = 0xfff;
+
+unsafe fn set_sdmmc_irq_enabled(arg: *mut ()) {
+    sdmmc::set_irq_enabled(!arg.is_null());
+}
 
 #[ax_plat::impl_plat_interface]
 impl ax_plat::irq::IrqIf for Machine {
@@ -25,6 +33,7 @@ impl ax_plat::irq::IrqIf for Machine {
         smp::init_local_ipi(cpu_id);
         console::init_irq(cpu_id);
         usb_otg::init_irq(cpu_id);
+        sdmmc::init_irq(cpu_id);
         Ok(())
     }
 
@@ -56,11 +65,24 @@ impl ax_plat::irq::IrqIf for Machine {
             usb_otg::set_clic_irq_enabled(enabled);
             return Ok(());
         }
+        if irq == SDMMC {
+            if smp::current_core_id() == 0 {
+                sdmmc::set_irq_enabled(enabled);
+                return Ok(());
+            }
+            let arg = if enabled {
+                core::ptr::NonNull::<()>::dangling().as_ptr()
+            } else {
+                core::ptr::null_mut()
+            };
+            // SAFETY: The callback only tests the sentinel and modifies hart 0's CLIC.
+            return unsafe { run_on_cpu_sync(CpuId(0), set_sdmmc_irq_enabled, arg) };
+        }
         Err(IrqError::InvalidIrq)
     }
 
     fn set_trigger(irq: IrqId, trigger: IrqTrigger) -> Result<(), IrqError> {
-        if (irq == TIMER || irq == IPI || irq == UART0 || irq == USB_OTG)
+        if (irq == TIMER || irq == IPI || irq == UART0 || irq == USB_OTG || irq == SDMMC)
             && trigger == IrqTrigger::Level
         {
             Ok(())
@@ -70,6 +92,13 @@ impl ax_plat::irq::IrqIf for Machine {
     }
 
     fn set_affinity(irq: IrqId, affinity: IrqAffinity) -> Result<(), IrqError> {
+        if irq == SDMMC {
+            // The controller has one hardware queue owned by the boot hart.
+            return match affinity {
+                IrqAffinity::Any | IrqAffinity::Fixed(CpuId(0)) => Ok(()),
+                IrqAffinity::Fixed(_) => Err(IrqError::Unsupported),
+            };
+        }
         if irq != TIMER && irq != IPI && irq != UART0 && irq != USB_OTG {
             return Err(IrqError::Unsupported);
         }
@@ -110,6 +139,10 @@ impl ax_plat::irq::IrqIf for Machine {
             dispatch_irq_on(USB_OTG, cpu, origin);
             return Some(USB_OTG);
         }
+        if line == sdmmc::SDMMC_VECTOR {
+            dispatch_irq_on(SDMMC, cpu, origin);
+            return Some(SDMMC);
+        }
         None
     }
 
@@ -141,7 +174,7 @@ impl ax_plat::irq::IrqIf for Machine {
         match source {
             IrqSource::ControllerLine { domain, hwirq } => {
                 let id = IrqId::new(domain, hwirq);
-                if id == TIMER || id == IPI || id == UART0 {
+                if id == TIMER || id == IPI || id == UART0 || id == SDMMC {
                     Ok(id)
                 } else {
                     Err(IrqError::NotFound)

@@ -150,6 +150,18 @@ fn sd_speed_selection_can_be_disabled_for_default_speed_bringup() {
 
     poll_init_to_completion(&mut driver).expect("SD init succeeds without CMD6 speed switching");
 
+    let acmd41 = driver
+        .host()
+        .commands
+        .iter()
+        .find(|c| c.index == 41)
+        .unwrap();
+    assert_eq!(
+        acmd41.argument & (1 << 24),
+        0,
+        "default-speed init stays at 3.3 V"
+    );
+
     assert_eq!(driver.host().bus_width, Some(BusWidth::Bit4));
     assert_eq!(driver.host().last_clock, Some(ClockSpeed::Default));
     assert!(

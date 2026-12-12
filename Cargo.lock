@@ -3344,6 +3344,7 @@ dependencies = [
  "bitfield-struct 0.11.0",
  "dma-api",
  "embedded-hal",
+ "kernutil",
  "log",
  "mmio-api",
  "sdmmc-host",
@@ -7638,6 +7639,7 @@ dependencies = [
  "log",
  "rdif-block",
  "sdmmc-host",
+ "spin",
 ]
 
 [[package]]

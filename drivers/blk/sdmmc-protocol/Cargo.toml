@@ -14,9 +14,10 @@ dma-api.workspace = true
 log.workspace = true
 rdif-block = { workspace = true, optional = true }
 sdmmc-host.workspace = true
+spin = { workspace = true, optional = true }
 
 [features]
 default = ["spi"]
 spi = ["dep:embedded-hal"]
 sdio = []
-rdif = ["sdio", "dep:rdif-block", "sdmmc-host/rdif"]
+rdif = ["sdio", "dep:rdif-block", "dep:spin", "sdmmc-host/rdif"]

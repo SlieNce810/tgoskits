@@ -385,6 +385,7 @@ pub(super) fn init(bootargs: Option<&str>) {
     } else {
         ax_fs_ng::root::AutomaticFilesystems::All
     };
+    let removable_sd = cfg!(all(feature = "esp32p4-sdmmc", target_arch = "riscv32"));
     let kind = ax_fs_ng::root::init_root_from_rdif_sources(
         take_rdif_block_devices(),
         take_rdif_block_groups(),
@@ -395,11 +396,19 @@ pub(super) fn init(bootargs: Option<&str>) {
         },
         early_init.as_deref(),
         ax_fs_ng::root::RootInitPolicy {
-            defer: cfg!(feature = "deferred-rootfs"),
+            defer: cfg!(feature = "deferred-rootfs") || removable_sd,
             automatic_filesystems,
         },
     );
     info!("host root selected: {kind:?}");
+    if removable_sd {
+        let kind = ax_fs_ng::BlockFilesystemType::new("vfat");
+        match ax_fs_ng::root::mount_first_volume("esp32p4-sdmmc", kind, "/sdcard") {
+            Ok(true) => info!("ESP32-P4 SDMMC: mounted VFAT at /sdcard"),
+            Ok(false) => info!("ESP32-P4 SDMMC: no VFAT volume available"),
+            Err(error) => warn!("ESP32-P4 SDMMC: could not mount /sdcard: {error:?}"),
+        }
+    }
 }
 
 fn release_archive_pages(archive: ax_hal::boot::Initramfs) {
